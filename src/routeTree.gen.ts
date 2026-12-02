@@ -10,33 +10,115 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ActivityRouteImport } from './routes/activity'
+import { Route as AnalyticsRouteImport } from './routes/analytics'
+import { Route as ClassesIndexRouteImport } from './routes/classes.index'
+import { Route as ClassesClassIdRouteImport } from './routes/classes.$classId'
+import { Route as PupilsIndexRouteImport } from './routes/pupils.index'
+import { Route as PupilsPupilIdRouteImport } from './routes/pupils.$pupilId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ActivityRoute = ActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnalyticsRoute = AnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClassesIndexRoute = ClassesIndexRouteImport.update({
+  id: '/classes/',
+  path: '/classes/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClassesClassIdRoute = ClassesClassIdRouteImport.update({
+  id: '/classes/$classId',
+  path: '/classes/$classId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PupilsIndexRoute = PupilsIndexRouteImport.update({
+  id: '/pupils/',
+  path: '/pupils/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PupilsPupilIdRoute = PupilsPupilIdRouteImport.update({
+  id: '/pupils/$pupilId',
+  path: '/pupils/$pupilId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/activity': typeof ActivityRoute
+  '/analytics': typeof AnalyticsRoute
+  '/classes/$classId': typeof ClassesClassIdRoute
+  '/pupils/$pupilId': typeof PupilsPupilIdRoute
+  '/classes/': typeof ClassesIndexRoute
+  '/pupils/': typeof PupilsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/activity': typeof ActivityRoute
+  '/analytics': typeof AnalyticsRoute
+  '/classes/$classId': typeof ClassesClassIdRoute
+  '/pupils/$pupilId': typeof PupilsPupilIdRoute
+  '/classes': typeof ClassesIndexRoute
+  '/pupils': typeof PupilsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/activity': typeof ActivityRoute
+  '/analytics': typeof AnalyticsRoute
+  '/classes/$classId': typeof ClassesClassIdRoute
+  '/pupils/$pupilId': typeof PupilsPupilIdRoute
+  '/classes/': typeof ClassesIndexRoute
+  '/pupils/': typeof PupilsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/activity'
+    | '/analytics'
+    | '/classes/$classId'
+    | '/pupils/$pupilId'
+    | '/classes/'
+    | '/pupils/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/activity'
+    | '/analytics'
+    | '/classes/$classId'
+    | '/pupils/$pupilId'
+    | '/classes'
+    | '/pupils'
+  id:
+    | '__root__'
+    | '/'
+    | '/activity'
+    | '/analytics'
+    | '/classes/$classId'
+    | '/pupils/$pupilId'
+    | '/classes/'
+    | '/pupils/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ActivityRoute: typeof ActivityRoute
+  AnalyticsRoute: typeof AnalyticsRoute
+  ClassesClassIdRoute: typeof ClassesClassIdRoute
+  PupilsPupilIdRoute: typeof PupilsPupilIdRoute
+  ClassesIndexRoute: typeof ClassesIndexRoute
+  PupilsIndexRoute: typeof PupilsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +130,59 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/activity': {
+      id: '/activity'
+      path: '/activity'
+      fullPath: '/activity'
+      preLoaderRoute: typeof ActivityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/analytics': {
+      id: '/analytics'
+      path: '/analytics'
+      fullPath: '/analytics'
+      preLoaderRoute: typeof AnalyticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/classes/': {
+      id: '/classes/'
+      path: '/classes'
+      fullPath: '/classes/'
+      preLoaderRoute: typeof ClassesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/classes/$classId': {
+      id: '/classes/$classId'
+      path: '/classes/$classId'
+      fullPath: '/classes/$classId'
+      preLoaderRoute: typeof ClassesClassIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pupils/': {
+      id: '/pupils/'
+      path: '/pupils'
+      fullPath: '/pupils/'
+      preLoaderRoute: typeof PupilsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pupils/$pupilId': {
+      id: '/pupils/$pupilId'
+      path: '/pupils/$pupilId'
+      fullPath: '/pupils/$pupilId'
+      preLoaderRoute: typeof PupilsPupilIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ActivityRoute: ActivityRoute,
+  AnalyticsRoute: AnalyticsRoute,
+  ClassesClassIdRoute: ClassesClassIdRoute,
+  PupilsPupilIdRoute: PupilsPupilIdRoute,
+  ClassesIndexRoute: ClassesIndexRoute,
+  PupilsIndexRoute: PupilsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
