@@ -111,6 +111,7 @@ export interface BehaviourEvent {
   isDetention: boolean;
   timestamp: number;
   comment?: string;
+  autoRuleName?: string;
 }
 
 export interface PupilNote {
@@ -174,3 +175,62 @@ export type DateRangePreset =
   | "last_30"
   | "last_90"
   | "since_sep";
+
+export type RolePermissionKey =
+  | "view_all_classes"
+  | "view_analytics"
+  | "manage_policy"
+  | "manage_staff"
+  | "manage_rules"
+  | "view_safeguarding";
+
+export type RolePermissions = Record<RolePermissionKey, boolean>;
+
+export interface CustomRole {
+  id: string;
+  slug: string | null;
+  name: string;
+  permissions: RolePermissions;
+  isSystem: boolean;
+}
+
+export interface StaffMember {
+  id: string;
+  title: string;
+  name: string;
+  email: string | null;
+  roleId: string;
+  userId: string | null;
+  isGenerated: boolean;
+}
+
+export interface ClassAssignment {
+  id: string;
+  staffId: string;
+  classId: string;
+}
+
+export type FollowUpActionType = "behaviour" | "detention" | "extra_points";
+
+export interface FollowUpRule {
+  id: string;
+  name: string;
+  active: boolean;
+  triggerBehaviourId: string;
+  thresholdCount: number;
+  withinDays: number;
+  actionType: FollowUpActionType;
+  actionBehaviourId: string | null;
+  actionPoints: number;
+  actionLabel: string | null;
+  notifyStaffId: string | null;
+}
+
+export interface CurrentStaffSession {
+  userId: string;
+  email: string;
+  displayName: string;
+  title: string;
+  staffId: string | null;
+  role: CustomRole | null;
+}
