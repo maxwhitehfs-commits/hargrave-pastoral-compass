@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { REWARD_STORE_ITEMS } from "@/data/schoolDefaults";
 import type { DateRangePreset, PupilNote } from "@/types/classcharts";
 
-export const Route = createFileRoute("/pupils/$pupilId")({
+export const Route = createFileRoute("/_authenticated/pupils/$pupilId")({
   head: () => ({
     meta: [
       { title: "Pupil Report · Hargrave Secondary School ClassCharts" },

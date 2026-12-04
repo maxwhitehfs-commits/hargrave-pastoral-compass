@@ -10,81 +10,111 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ActivityRouteImport } from './routes/activity'
-import { Route as AnalyticsRouteImport } from './routes/analytics'
-import { Route as ClassesIndexRouteImport } from './routes/classes.index'
-import { Route as ClassesClassIdRouteImport } from './routes/classes.$classId'
-import { Route as PupilsIndexRouteImport } from './routes/pupils.index'
-import { Route as PupilsPupilIdRouteImport } from './routes/pupils.$pupilId'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as AuthenticatedActivityRouteImport } from './routes/_authenticated/activity'
+import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
+import { Route as AuthenticatedClassesIndexRouteImport } from './routes/_authenticated/classes.index'
+import { Route as AuthenticatedClassesClassIdRouteImport } from './routes/_authenticated/classes.$classId'
+import { Route as AuthenticatedPupilsIndexRouteImport } from './routes/_authenticated/pupils.index'
+import { Route as AuthenticatedPupilsPupilIdRouteImport } from './routes/_authenticated/pupils.$pupilId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ActivityRoute = ActivityRouteImport.update({
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedActivityRoute = AuthenticatedActivityRouteImport.update({
   id: '/activity',
   path: '/activity',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AnalyticsRoute = AnalyticsRouteImport.update({
+const AuthenticatedAnalyticsRoute = AuthenticatedAnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const ClassesIndexRoute = ClassesIndexRouteImport.update({
-  id: '/classes/',
-  path: '/classes/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ClassesClassIdRoute = ClassesClassIdRouteImport.update({
-  id: '/classes/$classId',
-  path: '/classes/$classId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PupilsIndexRoute = PupilsIndexRouteImport.update({
-  id: '/pupils/',
-  path: '/pupils/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PupilsPupilIdRoute = PupilsPupilIdRouteImport.update({
-  id: '/pupils/$pupilId',
-  path: '/pupils/$pupilId',
-  getParentRoute: () => rootRouteImport,
-} as any)
+const AuthenticatedClassesIndexRoute =
+  AuthenticatedClassesIndexRouteImport.update({
+    id: '/classes/',
+    path: '/classes/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedClassesClassIdRoute =
+  AuthenticatedClassesClassIdRouteImport.update({
+    id: '/classes/$classId',
+    path: '/classes/$classId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPupilsIndexRoute =
+  AuthenticatedPupilsIndexRouteImport.update({
+    id: '/pupils/',
+    path: '/pupils/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPupilsPupilIdRoute =
+  AuthenticatedPupilsPupilIdRouteImport.update({
+    id: '/pupils/$pupilId',
+    path: '/pupils/$pupilId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/activity': typeof ActivityRoute
-  '/analytics': typeof AnalyticsRoute
-  '/classes/$classId': typeof ClassesClassIdRoute
-  '/pupils/$pupilId': typeof PupilsPupilIdRoute
-  '/classes/': typeof ClassesIndexRoute
-  '/pupils/': typeof PupilsIndexRoute
+  '/auth': typeof AuthRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/activity': typeof AuthenticatedActivityRoute
+  '/analytics': typeof AuthenticatedAnalyticsRoute
+  '/classes/$classId': typeof AuthenticatedClassesClassIdRoute
+  '/pupils/$pupilId': typeof AuthenticatedPupilsPupilIdRoute
+  '/classes/': typeof AuthenticatedClassesIndexRoute
+  '/pupils/': typeof AuthenticatedPupilsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/activity': typeof ActivityRoute
-  '/analytics': typeof AnalyticsRoute
-  '/classes/$classId': typeof ClassesClassIdRoute
-  '/pupils/$pupilId': typeof PupilsPupilIdRoute
-  '/classes': typeof ClassesIndexRoute
-  '/pupils': typeof PupilsIndexRoute
+  '/auth': typeof AuthRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/activity': typeof AuthenticatedActivityRoute
+  '/analytics': typeof AuthenticatedAnalyticsRoute
+  '/classes/$classId': typeof AuthenticatedClassesClassIdRoute
+  '/pupils/$pupilId': typeof AuthenticatedPupilsPupilIdRoute
+  '/classes': typeof AuthenticatedClassesIndexRoute
+  '/pupils': typeof AuthenticatedPupilsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/activity': typeof ActivityRoute
-  '/analytics': typeof AnalyticsRoute
-  '/classes/$classId': typeof ClassesClassIdRoute
-  '/pupils/$pupilId': typeof PupilsPupilIdRoute
-  '/classes/': typeof ClassesIndexRoute
-  '/pupils/': typeof PupilsIndexRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/auth': typeof AuthRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/_authenticated/activity': typeof AuthenticatedActivityRoute
+  '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
+  '/_authenticated/classes/$classId': typeof AuthenticatedClassesClassIdRoute
+  '/_authenticated/pupils/$pupilId': typeof AuthenticatedPupilsPupilIdRoute
+  '/_authenticated/classes/': typeof AuthenticatedClassesIndexRoute
+  '/_authenticated/pupils/': typeof AuthenticatedPupilsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/auth'
+    | '/reset-password'
     | '/activity'
     | '/analytics'
     | '/classes/$classId'
@@ -94,6 +124,8 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/auth'
+    | '/reset-password'
     | '/activity'
     | '/analytics'
     | '/classes/$classId'
@@ -103,22 +135,22 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/activity'
-    | '/analytics'
-    | '/classes/$classId'
-    | '/pupils/$pupilId'
-    | '/classes/'
-    | '/pupils/'
+    | '/_authenticated'
+    | '/auth'
+    | '/reset-password'
+    | '/_authenticated/activity'
+    | '/_authenticated/analytics'
+    | '/_authenticated/classes/$classId'
+    | '/_authenticated/pupils/$pupilId'
+    | '/_authenticated/classes/'
+    | '/_authenticated/pupils/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  ActivityRoute: typeof ActivityRoute
-  AnalyticsRoute: typeof AnalyticsRoute
-  ClassesClassIdRoute: typeof ClassesClassIdRoute
-  PupilsPupilIdRoute: typeof PupilsPupilIdRoute
-  ClassesIndexRoute: typeof ClassesIndexRoute
-  PupilsIndexRoute: typeof PupilsIndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AuthRoute: typeof AuthRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -130,59 +162,98 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/activity': {
-      id: '/activity'
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/activity': {
+      id: '/_authenticated/activity'
       path: '/activity'
       fullPath: '/activity'
-      preLoaderRoute: typeof ActivityRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedActivityRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/analytics': {
-      id: '/analytics'
+    '/_authenticated/analytics': {
+      id: '/_authenticated/analytics'
       path: '/analytics'
       fullPath: '/analytics'
-      preLoaderRoute: typeof AnalyticsRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedAnalyticsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/classes/': {
-      id: '/classes/'
+    '/_authenticated/classes/': {
+      id: '/_authenticated/classes/'
       path: '/classes'
       fullPath: '/classes/'
-      preLoaderRoute: typeof ClassesIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedClassesIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/classes/$classId': {
-      id: '/classes/$classId'
+    '/_authenticated/classes/$classId': {
+      id: '/_authenticated/classes/$classId'
       path: '/classes/$classId'
       fullPath: '/classes/$classId'
-      preLoaderRoute: typeof ClassesClassIdRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedClassesClassIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/pupils/': {
-      id: '/pupils/'
+    '/_authenticated/pupils/': {
+      id: '/_authenticated/pupils/'
       path: '/pupils'
       fullPath: '/pupils/'
-      preLoaderRoute: typeof PupilsIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedPupilsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/pupils/$pupilId': {
-      id: '/pupils/$pupilId'
+    '/_authenticated/pupils/$pupilId': {
+      id: '/_authenticated/pupils/$pupilId'
       path: '/pupils/$pupilId'
       fullPath: '/pupils/$pupilId'
-      preLoaderRoute: typeof PupilsPupilIdRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedPupilsPupilIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedActivityRoute: typeof AuthenticatedActivityRoute
+  AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
+  AuthenticatedClassesClassIdRoute: typeof AuthenticatedClassesClassIdRoute
+  AuthenticatedPupilsPupilIdRoute: typeof AuthenticatedPupilsPupilIdRoute
+  AuthenticatedClassesIndexRoute: typeof AuthenticatedClassesIndexRoute
+  AuthenticatedPupilsIndexRoute: typeof AuthenticatedPupilsIndexRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedActivityRoute: AuthenticatedActivityRoute,
+  AuthenticatedAnalyticsRoute: AuthenticatedAnalyticsRoute,
+  AuthenticatedClassesClassIdRoute: AuthenticatedClassesClassIdRoute,
+  AuthenticatedPupilsPupilIdRoute: AuthenticatedPupilsPupilIdRoute,
+  AuthenticatedClassesIndexRoute: AuthenticatedClassesIndexRoute,
+  AuthenticatedPupilsIndexRoute: AuthenticatedPupilsIndexRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  ActivityRoute: ActivityRoute,
-  AnalyticsRoute: AnalyticsRoute,
-  ClassesClassIdRoute: ClassesClassIdRoute,
-  PupilsPupilIdRoute: PupilsPupilIdRoute,
-  ClassesIndexRoute: ClassesIndexRoute,
-  PupilsIndexRoute: PupilsIndexRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AuthRoute: AuthRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -42,7 +42,7 @@ import {
 } from "@/lib/seatingAlgorithms";
 import type { DataFieldKey } from "@/types/classcharts";
 
-export const Route = createFileRoute("/classes/$classId")({
+export const Route = createFileRoute("/_authenticated/classes/$classId")({
   head: () => ({
     meta: [
       { title: "Seating Plan · Hargrave Secondary School ClassCharts" },

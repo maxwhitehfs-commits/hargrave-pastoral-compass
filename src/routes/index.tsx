@@ -1,26 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ClassesHub } from "@/components/classcharts/ClassesHub";
+import { AuthPage } from "@/components/classcharts/AuthPage";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Classes & Forms · Hargrave Secondary School ClassCharts" },
-      {
-        name: "description",
-        content: "Pastoral Lead dashboard for Hargrave Secondary School: 1,200 pupils across 40 forms and 80 random subject classes.",
-      },
-      { property: "og:title", content: "Classes & Forms · Hargrave Secondary School ClassCharts" },
-      {
-        property: "og:description",
-        content: "Pastoral Lead dashboard for Hargrave Secondary School: 1,200 pupils across 40 forms and 80 random subject classes.",
-      },
+      { title: "Hargrave Secondary School Staff Portal" },
+      { name: "description", content: "Sign in to Hargrave Secondary School's ClassCharts-style staff portal for classes, seating, behaviour and pastoral support." },
+      { property: "og:title", content: "Hargrave Secondary School Staff Portal" },
+      { property: "og:description", content: "Sign in to Hargrave Secondary School's ClassCharts-style staff portal for classes, seating, behaviour and pastoral support." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: Index,
+  component: AuthPage,
 });
-
-function Index() {
-  return <ClassesHub />;
-}

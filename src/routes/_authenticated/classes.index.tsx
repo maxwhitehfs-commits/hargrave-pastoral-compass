@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ClassesHub } from "@/components/classcharts/ClassesHub";
 
-export const Route = createFileRoute("/classes/")({
+export const Route = createFileRoute("/_authenticated/classes/")({
   head: () => ({
     meta: [
       { title: "Classes · Hargrave Secondary School ClassCharts" },

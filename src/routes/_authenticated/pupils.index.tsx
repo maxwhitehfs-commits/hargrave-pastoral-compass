@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { HouseName, YearGroup } from "@/types/classcharts";
 
-export const Route = createFileRoute("/pupils/")({
+export const Route = createFileRoute("/_authenticated/pupils/")({
   head: () => ({
     meta: [
       { title: "Pupils (1,200) · Hargrave Secondary School ClassCharts" },
