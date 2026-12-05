@@ -85,8 +85,7 @@ function PupilReportPage() {
 
   const handleSaveNote = () => {
     if (!noteText.trim()) return;
-    addNote(pupil.id, noteText, noteCat);
-    setNoteText("");
+    void addNote(pupil.id, noteText, noteCat).then(() => setNoteText("")).catch(() => undefined);
   };
 
   return (

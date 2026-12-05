@@ -34,6 +34,15 @@ export function BehaviourAwardModal({
   const [comment, setComment] = useState("");
   const [noteText, setNoteText] = useState("");
   const [noteCategory, setNoteCategory] = useState<PupilNote["category"]>("Pastoral");
+  const [selectedBehaviourId, setSelectedBehaviourId] = useState<string | null>(null);
+  const [savingAward, setSavingAward] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setSelectedBehaviourId(null);
+    setComment("");
+    setActiveTab("positive");
+  }, [open]);
 
   const singlePupil: Pupil | undefined =
     pupilIds.length === 1 ? pupilById.get(pupilIds[0]!) : undefined;
@@ -50,25 +59,46 @@ export function BehaviourAwardModal({
     updatePupilSeatMeta(singlePupil.id, { seatingPref: next });
   };
 
+  const selectedBehaviour = behaviourTypes.find((behaviour) => behaviour.id === selectedBehaviourId);
+
   const handleAward = (behaviourId: string) => {
-    awardBehaviour({
-      pupilIds,
-      behaviourId,
-      ...(classId ? { classId } : {}),
-      ...(comment.trim() ? { comment: comment.trim() } : {}),
-    });
+    setSelectedBehaviourId(behaviourId);
     setComment("");
-    onOpenChange(false);
+  };
+
+  const completeAward = async (withNote: boolean) => {
+    if (!selectedBehaviour) return;
+    setSavingAward(true);
+    try {
+      await awardBehaviour({
+        pupilIds,
+        behaviourId: selectedBehaviour.id,
+        ...(classId ? { classId } : {}),
+        ...(withNote && comment.trim() ? { comment: comment.trim() } : {}),
+      });
+      setComment("");
+      setSelectedBehaviourId(null);
+      onOpenChange(false);
+    } catch {
+      // Keep the note step open so the user can retry after a failed save.
+    } finally {
+      setSavingAward(false);
+    }
   };
 
   const handleSaveNote = () => {
     if (!singlePupil || !noteText.trim()) return;
-    addNote(singlePupil.id, noteText, noteCategory);
-    setNoteText("");
+    void addNote(singlePupil.id, noteText, noteCategory).then(() => setNoteText("")).catch(() => undefined);
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(nextOpen) => {
+      if (!nextOpen) {
+        setSelectedBehaviourId(null);
+        setComment("");
+      }
+      onOpenChange(nextOpen);
+    }}>
       <DialogContent className="max-w-2xl p-0 overflow-hidden gap-0">
         <DialogTitle className="sr-only">
           {singlePupil ? `Record behaviour for ${singlePupil.firstName} ${singlePupil.lastName}` : "Award multiple pupils"}
@@ -206,7 +236,40 @@ export function BehaviourAwardModal({
                 : "border-t-cc-blue"
           }`}
         >
-          {activeTab !== "notes" ? (
+          {activeTab !== "notes" && selectedBehaviour ? (
+            <div className="space-y-4">
+              <div className="flex items-center gap-3 border-b border-border pb-4">
+                <BehaviourIcon
+                  icon={selectedBehaviour.icon}
+                  className={`h-9 w-9 ${selectedBehaviour.polarity === "positive" ? "text-cc-green-deep" : "text-cc-red"}`}
+                />
+                <div className="flex-1">
+                  <h3 className="text-lg font-semibold text-foreground">Add a note</h3>
+                  <p className="text-xs text-muted-foreground">
+                    {selectedBehaviour.label} ({selectedBehaviour.points > 0 ? `+${selectedBehaviour.points}` : selectedBehaviour.points}) for {singlePupil ? `${singlePupil.firstName} ${singlePupil.lastName}` : `${pupilIds.length} pupils`}
+                  </p>
+                </div>
+                <button type="button" onClick={() => setSelectedBehaviourId(null)} className="inline-flex items-center gap-1 text-xs text-cc-blue hover:underline">
+                  <ArrowLeft className="h-3.5 w-3.5" /> Back
+                </button>
+              </div>
+              <Textarea
+                rows={4}
+                value={comment}
+                onChange={(event) => setComment(event.target.value)}
+                placeholder="Add a note about this award or incident..."
+                className="text-sm"
+                autoFocus
+              />
+              <p className="text-xs text-muted-foreground">The note will appear with this behaviour in the Activity feed and Pupil Report.</p>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button type="button" variant="outline" disabled={savingAward} onClick={() => void completeAward(false)}>Skip note</Button>
+                <Button type="button" className="cc-btn-green" disabled={savingAward || !comment.trim()} onClick={() => void completeAward(true)}>
+                  {savingAward ? "Saving…" : "Save award & note"}
+                </Button>
+              </div>
+            </div>
+          ) : activeTab !== "notes" ? (
             <div className="space-y-4">
               <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5 max-h-72 overflow-y-auto pr-1">
                 {(activeTab === "positive" ? posBehaviours : negBehaviours).map((beh) => (
@@ -236,15 +299,7 @@ export function BehaviourAwardModal({
                 ))}
               </div>
 
-              <div className="flex items-center gap-2 pt-1 border-t border-border">
-                <input
-                  type="text"
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  placeholder="Optional pastoral / teacher comment (attached to next click)..."
-                  className="flex-1 h-8 rounded border border-input bg-background px-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
-                />
-              </div>
+              <p className="border-t border-border pt-3 text-center text-xs text-muted-foreground">Choose a behaviour, then add a note before saving.</p>
             </div>
           ) : (
             <div className="space-y-3">

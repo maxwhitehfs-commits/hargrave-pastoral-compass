@@ -51,7 +51,7 @@ type AnalyticsTab =
   | "export";
 
 function AnalyticsPage() {
-  const { pupils, classes, events, notes, pupilById } = useClassCharts();
+  const { pupils, classes, events, notes, pupilById, can } = useClassCharts();
   const [tab, setTab] = useState<AnalyticsTab>("home");
   const [dateRange, setDateRange] = useState<DateRangePreset>("last_30");
   const [investigateQuery, setInvestigateQuery] = useState("");
@@ -124,6 +124,10 @@ function AnalyticsPage() {
       active ? "font-semibold text-cc-blue bg-cc-blue-soft/60" : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
     }`;
 
+  if (!can("view_analytics")) {
+    return <main className="mx-auto max-w-2xl px-4 py-16 text-center"><h1 className="cc-heading text-3xl">Analytics unavailable</h1><p className="mt-2 text-sm text-muted-foreground">Your role does not include permission to view whole-school analytics.</p></main>;
+  }
+
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 space-y-5">
       <h1 className="cc-heading text-3xl border-b border-border pb-3">Class Charts Analytics</h1>
@@ -173,9 +177,11 @@ function AnalyticsPage() {
             <button type="button" onClick={() => setTab("breakdown")} className={sideLinkClass(tab === "breakdown")}>
               Behaviour breakdown
             </button>
-            <button type="button" onClick={() => setTab("intelligence")} className={sideLinkClass(tab === "intelligence")}>
-              Intelligence events
-            </button>
+            {can("manage_rules") && (
+              <button type="button" onClick={() => setTab("intelligence")} className={sideLinkClass(tab === "intelligence")}>
+                Intelligence events
+              </button>
+            )}
             <button type="button" onClick={() => setTab("notes")} className={sideLinkClass(tab === "notes")}>
               Pupil notes ({notes.length})
             </button>

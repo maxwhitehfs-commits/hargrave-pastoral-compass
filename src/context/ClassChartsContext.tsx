@@ -224,7 +224,7 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
 
       const [settings, eventRows, noteRows, behaviourRows, intelligenceRows, alertRows, roleRows, staffRows, assignmentRows, followUpRows] = results;
       setSchoolName(settings.data?.school_name ?? DEFAULT_SCHOOL_NAME);
-      setSharedEvents(eventRows.data.map((row) => ({
+      setSharedEvents((eventRows.data ?? []).map((row) => ({
         id: row.id,
         pupilId: row.pupil_id,
         classId: row.class_id,
@@ -240,7 +240,7 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
         ...(row.note ? { comment: row.note } : {}),
         ...(row.auto_rule_name ? { autoRuleName: row.auto_rule_name } : {}),
       })));
-      setSharedNotes(noteRows.data.map((row) => ({
+      setSharedNotes((noteRows.data ?? []).map((row) => ({
         id: row.id,
         pupilId: row.pupil_id,
         author: row.author_name,
@@ -248,7 +248,7 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
         text: row.text,
         timestamp: new Date(row.created_at).getTime(),
       })));
-      setSharedBehaviourTypes(behaviourRows.data.map((row) => ({
+      setSharedBehaviourTypes((behaviourRows.data ?? []).map((row) => ({
         id: row.id,
         label: row.label,
         polarity: row.polarity === "positive" ? "positive" : "negative",
@@ -256,7 +256,7 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
         icon: row.icon as BehaviourIconId,
         triggersDetention: row.triggers_detention,
       })));
-      setSharedIntelligenceRules(intelligenceRows.data.map((row) => ({
+      setSharedIntelligenceRules((intelligenceRows.data ?? []).map((row) => ({
         id: row.id,
         name: row.name,
         active: row.active,
@@ -268,7 +268,7 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
         conditionValue: row.condition_value,
         actions: parseIntelligenceActions(row.actions),
       })));
-      setAlerts(alertRows.data.map((row) => ({
+      setAlerts((alertRows.data ?? []).map((row) => ({
         id: row.id,
         ruleId: row.rule_id,
         ruleName: row.rule_name,
@@ -278,14 +278,14 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
         timestamp: new Date(row.created_at).getTime(),
         read: row.read,
       })));
-      setRoles(roleRows.data.map((row) => ({
+      setRoles((roleRows.data ?? []).map((row) => ({
         id: row.id,
         slug: row.slug,
         name: row.name,
         permissions: parsePermissions(row.permissions),
         isSystem: row.is_system,
       })));
-      setStaff(staffRows.data.map((row) => ({
+      setStaff((staffRows.data ?? []).map((row) => ({
         id: row.id,
         title: row.title,
         name: row.name,
@@ -294,8 +294,8 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
         userId: row.user_id,
         isGenerated: row.is_generated,
       })));
-      setClassAssignments(assignmentRows.data.map((row) => ({ id: row.id, staffId: row.staff_id, classId: row.class_id })));
-      setFollowUpRules(followUpRows.data.map((row) => ({
+      setClassAssignments((assignmentRows.data ?? []).map((row) => ({ id: row.id, staffId: row.staff_id, classId: row.class_id })));
+      setFollowUpRules((followUpRows.data ?? []).map((row) => ({
         id: row.id,
         name: row.name,
         active: row.active,
@@ -408,7 +408,8 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
       const primaryEvent: BehaviourEvent = {
         id: crypto.randomUUID(),
         pupilId,
-        ...classInfo,
+        classId: classInfo.id,
+        room: classInfo.room,
         classCode: classInfo.code,
         teacher: staffName,
         behaviourId: behaviour.id,
@@ -464,7 +465,8 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
           newEvents.push({
             id: crypto.randomUUID(),
             pupilId,
-            ...classInfo,
+            classId: classInfo.id,
+        room: classInfo.room,
             classCode: classInfo.code,
             teacher: `Automatic (${rule.name})`,
             behaviourId: `intelligence-${rule.id}`,
@@ -480,7 +482,8 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
           newEvents.push({
             id: crypto.randomUUID(),
             pupilId,
-            ...classInfo,
+            classId: classInfo.id,
+        room: classInfo.room,
             classCode: classInfo.code,
             teacher: `Automatic (${rule.name})`,
             behaviourId: "neg-detention",

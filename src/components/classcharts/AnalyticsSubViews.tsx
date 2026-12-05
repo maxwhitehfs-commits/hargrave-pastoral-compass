@@ -184,8 +184,7 @@ export function IntelligenceEventsBuilder() {
         extraPoints: 0,
       },
     };
-    saveIntelligenceRule(rule);
-    setNewName("");
+    void saveIntelligenceRule(rule).then(() => setNewName("")).catch(() => undefined);
   };
 
   return (
@@ -225,14 +224,14 @@ export function IntelligenceEventsBuilder() {
                       <Checkbox
                         checked={rule.active}
                         onCheckedChange={(v) =>
-                          saveIntelligenceRule({ ...rule, active: Boolean(v) })
+                          void saveIntelligenceRule({ ...rule, active: Boolean(v) }).catch(() => undefined)
                         }
                       />
                       <span>Active</span>
                     </label>
                     <button
                       type="button"
-                      onClick={() => deleteIntelligenceRule(rule.id)}
+                      onClick={() => void deleteIntelligenceRule(rule.id).catch(() => undefined)}
                       className="inline-flex items-center gap-1 text-muted-foreground hover:text-cc-red"
                     >
                       <Trash2 className="h-3.5 w-3.5" /> Delete
