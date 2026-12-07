@@ -118,7 +118,7 @@ export interface PupilNote {
   id: string;
   pupilId: string;
   author: string;
-  category: "Pastoral" | "Safeguarding" | "SEN" | "Academic" | "Parent Contact";
+  category: "Pastoral" | "Safeguarding" | "SEN" | "Academic" | "Parent Contact" | "Support Plan";
   text: string;
   timestamp: number;
 }

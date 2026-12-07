@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Flag, Gift, Plus, Smartphone, Star } from "lucide-react";
+import { Flag, Gift, Plus, Smartphone, Sparkles, Star, Trash2 } from "lucide-react";
+import { SupportPlanDialog } from "@/components/classcharts/SupportPlanDialog";
 import { useClassCharts } from "@/context/ClassChartsContext";
 import { PupilAvatar } from "@/components/classcharts/PupilAvatar";
 import { BehaviourAwardModal } from "@/components/classcharts/BehaviourAwardModal";
@@ -44,6 +45,7 @@ function PupilReportPage() {
     events,
     notes,
     addNote,
+    deleteEvent,
     redeemedByPupil,
     redeemReward,
   } = useClassCharts();
@@ -51,6 +53,7 @@ function PupilReportPage() {
   const pupil = pupilById.get(pupilId);
   const [dateRange, setDateRange] = useState<DateRangePreset>("last_30");
   const [awardOpen, setAwardOpen] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
   const [accountPreview, setAccountPreview] = useState<"pupil" | "parent" | null>(null);
   const [noteText, setNoteText] = useState("");
   const [noteCat, setNoteCat] = useState<PupilNote["category"]>("Pastoral");
@@ -147,6 +150,13 @@ function PupilReportPage() {
             className="cc-btn-green rounded-xs px-3 py-1.5 text-xs"
           >
             Award behaviour
+          </button>
+          <button
+            type="button"
+            onClick={() => setPlanOpen(true)}
+            className="cc-btn-green inline-flex items-center gap-1 rounded-xs px-3 py-1.5 text-xs"
+          >
+            <Sparkles className="h-3 w-3" /> Draft Support Plan (AI)
           </button>
         </div>
       </section>
@@ -259,6 +269,7 @@ function PupilReportPage() {
                 <option value="SEN">SEN</option>
                 <option value="Parent Contact">Parent Contact</option>
                 <option value="Academic">Academic</option>
+                <option value="Support Plan">Support Plan</option>
               </select>
               <Textarea
                 rows={2}
@@ -281,7 +292,7 @@ function PupilReportPage() {
                       <span className="font-semibold text-cc-blue">{n.category} · {n.author}</span>
                       <span>{new Date(n.timestamp).toLocaleDateString("en-GB")}</span>
                     </div>
-                    <p className="mt-1 text-foreground">{n.text}</p>
+                    <p className="mt-1 whitespace-pre-line text-foreground">{n.text}</p>
                   </div>
                 ))
               )}
@@ -312,8 +323,18 @@ function PupilReportPage() {
                         </span>
                       </div>
                     </div>
-                    <span className="text-muted-foreground">
+                    <span className="flex items-center gap-2 text-muted-foreground">
                       {new Date(e.timestamp).toLocaleDateString("en-GB")}
+                      <button
+                        type="button"
+                        aria-label={`Delete ${e.behaviourLabel}`}
+                        onClick={() => {
+                          if (window.confirm(`Delete "${e.behaviourLabel}" (${e.points > 0 ? "+" : ""}${e.points})?`)) void deleteEvent(e.id).catch(() => undefined);
+                        }}
+                        className="hover:text-cc-red"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </span>
                   </div>
                 ))
@@ -392,6 +413,8 @@ function PupilReportPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      <SupportPlanDialog open={planOpen} onOpenChange={setPlanOpen} pupil={pupil} events={pupilEvents} notes={pupilNotes} />
 
       <BehaviourAwardModal
         open={awardOpen}

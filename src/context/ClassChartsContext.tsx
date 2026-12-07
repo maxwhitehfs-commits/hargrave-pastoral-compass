@@ -101,6 +101,7 @@ interface ClassChartsContextValue {
     comment?: string;
   }) => Promise<void>;
   addNote: (pupilId: string, text: string, category: PupilNote["category"]) => Promise<void>;
+  deleteEvent: (eventId: string) => Promise<void>;
   updatePupilSeatMeta: (pupilId: string, patch: { seatingPref?: SeatingPreference; pinned?: boolean }) => void;
   toggleDataField: (key: DataFieldKey, column: "visible" | "flip") => void;
   addBehaviourType: (item: Omit<BehaviourType, "id">) => Promise<void>;
@@ -150,6 +151,7 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
   const [schoolName, setSchoolName] = useState(DEFAULT_SCHOOL_NAME);
   const [sharedEvents, setSharedEvents] = useState<BehaviourEvent[]>([]);
   const [sharedNotes, setSharedNotes] = useState<PupilNote[]>([]);
+  const [hiddenEventIds, setHiddenEventIds] = useState<Set<string>>(() => new Set());
   const [sharedBehaviourTypes, setSharedBehaviourTypes] = useState<BehaviourType[]>([]);
   const [sharedIntelligenceRules, setSharedIntelligenceRules] = useState<IntelligenceRule[]>([]);
   const [alerts, setAlerts] = useState<IntelligenceAlert[]>([]);
@@ -367,8 +369,10 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
 
   const pupilById = useMemo(() => new Map(pupils.map((pupil) => [pupil.id, pupil])), [pupils]);
   const events = useMemo(
-    () => [...sharedEvents, ...GENERATED_BASE.initialEvents].sort((a, b) => b.timestamp - a.timestamp),
-    [sharedEvents],
+    () => [...sharedEvents, ...GENERATED_BASE.initialEvents]
+      .filter((e) => !hiddenEventIds.has(e.id))
+      .sort((a, b) => b.timestamp - a.timestamp),
+    [sharedEvents, hiddenEventIds],
   );
   const notes = useMemo(
     () => [...sharedNotes, ...GENERATED_BASE.initialNotes].sort((a, b) => b.timestamp - a.timestamp),
@@ -566,6 +570,21 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
     setSharedNotes((previous) => [note, ...previous]);
     toast.success("Pastoral note saved");
   }, [currentStaff, staffName]);
+
+  const deleteEvent = useCallback(async (eventId: string) => {
+    const isShared = sharedEvents.some((e) => e.id === eventId);
+    if (isShared) {
+      const { error } = await supabase.from("behaviour_events").delete().eq("id", eventId);
+      if (error) {
+        toast.error(error.message);
+        throw error;
+      }
+      setSharedEvents((previous) => previous.filter((e) => e.id !== eventId));
+    } else {
+      setHiddenEventIds((previous) => new Set(previous).add(eventId));
+    }
+    toast.success("Behaviour removed");
+  }, [sharedEvents]);
 
   const updatePupilSeatMeta = useCallback((pupilId: string, patch: { seatingPref?: SeatingPreference; pinned?: boolean }) => {
     setDelta((previous) => ({
@@ -776,6 +795,7 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
     setSeatingGrid,
     awardBehaviour,
     addNote,
+    deleteEvent,
     updatePupilSeatMeta,
     toggleDataField,
     addBehaviourType,

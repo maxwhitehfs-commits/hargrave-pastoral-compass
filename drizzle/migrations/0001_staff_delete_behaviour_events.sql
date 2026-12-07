@@ -1,0 +1,2 @@
+DROP POLICY IF EXISTS "Policy managers can delete behaviour events" ON public.behaviour_events;
+CREATE POLICY "School staff can delete behaviour events" ON public.behaviour_events FOR DELETE TO authenticated USING (public.is_school_staff(auth.uid()));
