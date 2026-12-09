@@ -169,6 +169,156 @@ export type Database = {
         }
         Relationships: []
       }
+      detention_behaviours: {
+        Row: {
+          behaviour_id: string
+          mode: string
+          type_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          behaviour_id: string
+          mode: string
+          type_id?: string | null
+        }
+        Update: {
+          behaviour_id?: string
+          mode?: string
+          type_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "detention_behaviours_behaviour_id_fkey"
+            columns: ["behaviour_id"]
+            isOneToOne: true
+            referencedRelation: "behaviour_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "detention_behaviours_type_id_fkey"
+            columns: ["type_id"]
+            isOneToOne: false
+            referencedRelation: "detention_types"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      detention_types: {
+        Row: {
+          daily_limit: number | null
+          days_ahead: number
+          default_time: string
+          id: string
+          length_minutes: number
+          location: string
+          name: string
+          upscale_to: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          daily_limit?: number | null
+          days_ahead?: number
+          default_time?: string
+          id?: string
+          length_minutes?: number
+          location?: string
+          name: string
+          upscale_to?: string | null
+        }
+        Update: {
+          daily_limit?: number | null
+          days_ahead?: number
+          default_time?: string
+          id?: string
+          length_minutes?: number
+          location?: string
+          name?: string
+          upscale_to?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "detention_types_upscale_to_fkey"
+            columns: ["upscale_to"]
+            isOneToOne: false
+            referencedRelation: "detention_types"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      detentions: {
+        Row: {
+          created_at: string
+          event_id: string | null
+          id: string
+          length_minutes: number
+          location: string
+          note: string
+          parent_id: string | null
+          pupil_id: string
+          scheduled_date: string | null
+          scheduled_time: string
+          status: string
+          teacher_name: string
+          teacher_user_id: string
+          type_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_id?: string | null
+          id?: string
+          length_minutes: number
+          location: string
+          note?: string
+          parent_id?: string | null
+          pupil_id: string
+          scheduled_date?: string | null
+          scheduled_time: string
+          status?: string
+          teacher_name: string
+          teacher_user_id?: string
+          type_id: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string | null
+          id?: string
+          length_minutes?: number
+          location?: string
+          note?: string
+          parent_id?: string | null
+          pupil_id?: string
+          scheduled_date?: string | null
+          scheduled_time?: string
+          status?: string
+          teacher_name?: string
+          teacher_user_id?: string
+          type_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "detentions_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "behaviour_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "detentions_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: true
+            referencedRelation: "detentions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "detentions_type_id_fkey"
+            columns: ["type_id"]
+            isOneToOne: false
+            referencedRelation: "detention_types"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       follow_up_rules: {
         Row: {
           action_behaviour_id: string | null
@@ -486,6 +636,7 @@ export type Database = {
         Returns: boolean
       }
       is_school_staff: { Args: { _user_id: string }; Returns: boolean }
+      upscale_detention: { Args: { source_id: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never
