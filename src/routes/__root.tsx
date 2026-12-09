@@ -15,6 +15,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { ClassChartsProvider } from "@/context/ClassChartsContext";
+import { DetentionsProvider } from "@/context/DetentionsContext";
 import { TopNavBar } from "@/components/classcharts/TopNavBar";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -107,7 +108,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <ClassChartsProvider>
-          <AppFrame />
+          <DetentionsProvider><AppFrame /></DetentionsProvider>
         </ClassChartsProvider>
       </AuthProvider>
     </QueryClientProvider>

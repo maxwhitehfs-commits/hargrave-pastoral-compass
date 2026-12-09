@@ -1,0 +1,27 @@
+import { useState } from 'react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useDetentions, type DetentionType } from '@/context/DetentionsContext';
+import { useClassCharts } from '@/context/ClassChartsContext';
+const blank = {name:'',location:'',length_minutes:10,default_time:'11:00',days_ahead:0,daily_limit:null,upscale_to:null};
+export function DetentionTypesPanel() {
+  const {types,links,saveType,removeType,saveLink} = useDetentions();
+  const {behaviourTypes} = useClassCharts();
+  const [form,setForm] = useState<Omit<DetentionType,'id'> & {id?:string}>(blank);
+  const [open,setOpen] = useState(false); const [busy,setBusy] = useState(false);
+  const submit = async () => {setBusy(true);try{await saveType(form);setOpen(false);}catch{}finally{setBusy(false);}};
+  return <section className="space-y-5"><div className="flex items-center justify-between"><h2 className="cc-heading text-2xl">Available detention types</h2><Button className="cc-btn-green" onClick={()=>{setForm(blank);setOpen(true);}}><Plus/>Add detention type</Button></div>
+    <div className="divide-y divide-border border-y border-border">{types.map(t=><div key={t.id} className="flex justify-between items-center py-3"><div><p className="font-semibold text-sm">{t.name}</p><p className="text-xs text-muted-foreground">{t.location} · {t.default_time.slice(0,5)} · {t.length_minutes} minutes{t.daily_limit?` · Limit ${t.daily_limit} per pupil/day`:''}</p></div><div className="flex gap-1"><Button variant="ghost" size="icon" aria-label={`Edit ${t.name}`} onClick={()=>{setForm(t);setOpen(true);}}><Pencil/></Button><Button variant="ghost" size="icon" aria-label={`Delete ${t.name}`} onClick={()=>{if(window.confirm(`Delete ${t.name}? Types with detention records cannot be removed.`)) void removeType(t.id).catch(()=>undefined);}}><Trash2/></Button></div></div>)}</div>
+    <h2 className="cc-heading text-2xl">Behaviour detention settings</h2><div className="divide-y divide-border">{behaviourTypes.filter(b=>b.polarity==='negative').map(b=>{const link=links.find(l=>l.behaviour_id===b.id);return <div key={b.id} className="flex flex-wrap items-center gap-3 py-2"><span className="flex-1 min-w-40 text-sm">{b.label}</span><select aria-label={`Detention for ${b.label}`} className="border border-input rounded bg-background px-2 py-1 text-sm" value={link?.mode??(b.triggersDetention?'yes':'no')} onChange={e=>void saveLink({behaviour_id:b.id,mode:e.target.value,type_id:link?.type_id??types[0]?.id??null}).catch(()=>toast.error('Could not save behaviour setting.'))}><option value="no">No</option><option value="yes">Yes</option><option value="optional">Optional</option></select><select aria-label={`Type for ${b.label}`} className="border border-input rounded bg-background px-2 py-1 text-sm" value={link?.type_id??types[0]?.id??''} onChange={e=>void saveLink({behaviour_id:b.id,mode:link?.mode??(b.triggersDetention?'yes':'no'),type_id:e.target.value}).catch(()=>undefined)}>{types.map(t=><option value={t.id} key={t.id}>{t.name}</option>)}</select></div>;})}</div>
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>{form.id?'Edit detention type':'Add detention type'}</DialogTitle></DialogHeader><form className="space-y-3" onSubmit={e=>{e.preventDefault();void submit();}}>
+      <label className="block text-sm">Name<Input aria-label="Type name" required value={form.name} onChange={e=>setForm(p=>({...p,name:e.target.value}))}/></label><label className="block text-sm">Location<Input aria-label="Type location" value={form.location} onChange={e=>setForm(p=>({...p,location:e.target.value}))}/></label>
+      <div className="grid grid-cols-2 gap-3"><label className="text-sm">Length (minutes)<Input aria-label="Type length" type="number" min={1} max={240} required value={form.length_minutes} onChange={e=>setForm(p=>({...p,length_minutes:Number(e.target.value)}))}/></label><label className="text-sm">Default time<Input aria-label="Default time" type="time" required value={form.default_time.slice(0,5)} onChange={e=>setForm(p=>({...p,default_time:e.target.value}))}/></label></div>
+      <label className="block text-sm">Default date (days ahead, weekends excluded)<Input aria-label="Days ahead" type="number" min={0} max={30} value={form.days_ahead} onChange={e=>setForm(p=>({...p,days_ahead:Number(e.target.value)}))}/></label>
+      <label className="block text-sm">Maximum per pupil per day (blank for no limit)<Input aria-label="Daily limit" type="number" min={1} value={form.daily_limit??''} onChange={e=>setForm(p=>({...p,daily_limit:e.target.value?Number(e.target.value):null}))}/></label>
+      <label className="block text-sm">Manual upscale to<select aria-label="Upscale to" className="w-full h-9 bg-background border border-input rounded px-2" value={form.upscale_to??''} onChange={e=>setForm(p=>({...p,upscale_to:e.target.value||null}))}><option value="">No upscaling</option>{types.filter(t=>t.id!==form.id).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label><Button className="cc-btn-green w-full" disabled={busy || !form.name.trim()}>Save detention type</Button>
+    </form></DialogContent></Dialog>
+  </section>;
+}

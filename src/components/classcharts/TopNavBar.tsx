@@ -23,6 +23,7 @@ export function TopNavBar() {
     { label: "Classes", to: "/classes" as const, match: (path: string) => path.startsWith("/classes") },
     { label: "Activity", to: "/activity" as const, match: (path: string) => path.startsWith("/activity") },
     { label: "Pupils", to: "/pupils" as const, match: (path: string) => path.startsWith("/pupils") },
+    { label: "Detentions", to: "/detentions" as const, match: (path: string) => path.startsWith("/detentions") },
     ...(can("view_analytics") ? [{ label: "Analytics", to: "/analytics" as const, match: (path: string) => path.startsWith("/analytics") }] : []),
   ];
   const canOpenSettings = can("manage_staff") || can("manage_rules") || can("manage_policy");

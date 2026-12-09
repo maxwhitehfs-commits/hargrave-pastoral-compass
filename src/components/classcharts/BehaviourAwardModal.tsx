@@ -6,6 +6,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { useClassCharts } from "@/context/ClassChartsContext";
 import { PupilAvatar } from "./PupilAvatar";
+import { DetentionDialog } from "./DetentionDialog";
+import { useDetentions } from "@/context/DetentionsContext";
 import { BehaviourIcon } from "./BehaviourIcons";
 import type { Pupil, PupilNote, SeatingPreference } from "@/types/classcharts";
 
@@ -36,12 +38,16 @@ export function BehaviourAwardModal({
   const [noteCategory, setNoteCategory] = useState<PupilNote["category"]>("Pastoral");
   const [selectedBehaviourId, setSelectedBehaviourId] = useState<string | null>(null);
   const [savingAward, setSavingAward] = useState(false);
+  const [detentionOpen, setDetentionOpen] = useState(false);
+  const [optionalDetention, setOptionalDetention] = useState(false);
+  const { links: detentionLinks, reload: reloadDetentions } = useDetentions();
 
   useEffect(() => {
     if (!open) return;
     setSelectedBehaviourId(null);
     setComment("");
     setActiveTab("positive");
+    setOptionalDetention(false);
   }, [open]);
 
   const singlePupil: Pupil | undefined =
@@ -64,6 +70,7 @@ export function BehaviourAwardModal({
   const handleAward = (behaviourId: string) => {
     setSelectedBehaviourId(behaviourId);
     setComment("");
+    setOptionalDetention(false);
   };
 
   const completeAward = async (withNote: boolean) => {
@@ -78,7 +85,9 @@ export function BehaviourAwardModal({
       });
       setComment("");
       setSelectedBehaviourId(null);
-      onOpenChange(false);
+      await reloadDetentions();
+      if (optionalDetention) setDetentionOpen(true);
+      else onOpenChange(false);
     } catch {
       // Keep the note step open so the user can retry after a failed save.
     } finally {
@@ -262,6 +271,8 @@ export function BehaviourAwardModal({
                 autoFocus
               />
               <p className="text-xs text-muted-foreground">The note will appear with this behaviour in the Activity feed and Pupil Report.</p>
+              {detentionLinks.find(l => l.behaviour_id === selectedBehaviour.id)?.mode === "optional" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={optionalDetention} onChange={e=>setOptionalDetention(e.target.checked)}/>Also award a detention</label>}
+              {(detentionLinks.find(l => l.behaviour_id === selectedBehaviour.id)?.mode === "yes" || (selectedBehaviour.triggersDetention && !detentionLinks.find(l=>l.behaviour_id===selectedBehaviour.id))) && <p className="text-xs text-cc-red">A detention will be scheduled with this award.</p>}
               <div className="flex flex-wrap justify-end gap-2">
                 <Button type="button" variant="outline" disabled={savingAward} onClick={() => void completeAward(false)}>Skip note</Button>
                 <Button type="button" className="cc-btn-green" disabled={savingAward || !comment.trim()} onClick={() => void completeAward(true)}>
@@ -346,6 +357,7 @@ export function BehaviourAwardModal({
           )}
         </div>
       </DialogContent>
+      <DetentionDialog open={detentionOpen} onOpenChange={v=>{setDetentionOpen(v);if(!v)onOpenChange(false);}} pupilIds={pupilIds}/>
     </Dialog>
   );
 }

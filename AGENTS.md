@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Detention records, types and behaviour links use shared authenticated Cloud tables through DetentionsContext; database triggers create required behaviour/rule detentions atomically, so staff awards cannot silently omit them.
+- Keep detention date/view/attendance rules in a browser-safe pure module with tests; school dates use Europe/London and default schedules skip weekends.
+- Seating room layouts remain browser-local alongside existing seating preferences; separate room grids preserve layouts when changing rooms.
