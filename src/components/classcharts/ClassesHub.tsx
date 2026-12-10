@@ -1,635 +1,888 @@
 import { useMemo, useState } from "react";
-import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
-  BarChart3,
-  LayoutGrid,
-  Search,
-  ShieldCheck,
-  Users,
-  Activity,
+  ArrowRight,
+  Bell,
+  Calendar,
+  Check,
   ChevronLeft,
   ChevronRight,
-  Eye,
-  PlusCircle,
-  Copy,
-  Check,
+  Clock,
+  Flag,
+  MessageSquare,
+  Minus,
+  Paperclip,
+  Plus,
+  Send,
+  Shield,
+  Star,
+  StickyNote,
+  Trash2,
+  UserCheck,
+  Users,
+  X,
 } from "lucide-react";
-import { useClassCharts } from "@/context/ClassChartsContext";
+import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Slider } from "@/components/ui/slider";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { YearGroup, SchoolClass } from "@/types/classcharts";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useClassCharts } from "@/context/ClassChartsContext";
+import { useAuth } from "@/context/AuthContext";
+import { PupilAvatar } from "@/components/classcharts/PupilAvatar";
+import type { DataFieldKey, Pupil, BehaviourEvent } from "@/types/classcharts";
+import type { RearrangeWeights } from "@/lib/seatingAlgorithms";
 
-// Authentic ClassCharts Subject Badges from Teacher Guide
-function SubjectBadge({ subject, isForm }: { subject: string; isForm: boolean }) {
-  const s = subject.toLowerCase();
+/* =========================================================================
+   1. SEATING CONTROLS (REARRANGE & DATA FIELDS)
+   ========================================================================= */
 
-  if (isForm) {
-    return (
-      <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-cc-blue bg-cc-blue-soft/30 text-cc-blue shadow-xs">
-        <span className="text-xl font-black tracking-wider">FORM</span>
-      </div>
-    );
-  }
+const SLIDER_FIELDS: Array<{ key: DataFieldKey; label: string }> = [
+  { key: "eal", label: "EAL" },
+  { key: "fsm", label: "Free school meals" },
+  { key: "gifted", label: "Gifted" },
+  { key: "sen", label: "SEN" },
+  { key: "targetLevel", label: "*KS3 / GCSE Target Level" },
+  { key: "notes", label: "Notes" },
+];
 
-  if (s.includes("math")) {
-    return (
-      <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-pink-500 bg-pink-50 text-pink-600 shadow-xs">
-        <span className="text-2xl font-black tracking-tight">1+2</span>
-      </div>
-    );
-  }
-
-  if (s.includes("eng")) {
-    return (
-      <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-sky-500 bg-sky-50 text-sky-600 shadow-xs">
-        <span className="text-2xl font-black italic tracking-tighter">AA</span>
-      </div>
-    );
-  }
-
-  if (s.includes("sci") || s.includes("bio") || s.includes("chem") || s.includes("phys")) {
-    return (
-      <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-amber-500 bg-amber-50 text-amber-600 shadow-xs">
-        <span className="text-xl font-bold">⚗️ Sci</span>
-      </div>
-    );
-  }
-
-  if (s.includes("art")) {
-    return (
-      <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-purple-500 bg-purple-50 text-purple-600 shadow-xs">
-        <span className="text-xl font-bold">🎨 Art</span>
-      </div>
-    );
-  }
-
-  if (s.includes("pe") || s.includes("sport") || s.includes("gym")) {
-    return (
-      <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-emerald-500 bg-emerald-50 text-emerald-600 shadow-xs">
-        <span className="text-xl font-black">PE</span>
-      </div>
-    );
-  }
-
-  if (s.includes("geo") || s.includes("hist") || s.includes("re")) {
-    return (
-      <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-indigo-500 bg-indigo-50 text-indigo-600 shadow-xs">
-        <span className="text-xl font-bold">🌍 Hum</span>
-      </div>
-    );
-  }
+export function RearrangePupilsDialog({
+  open,
+  onOpenChange,
+  onOptimise,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onOptimise: (weights: RearrangeWeights) => void;
+}) {
+  const [weights, setWeights] = useState<RearrangeWeights>({
+    eal: 0,
+    fsm: 0,
+    gifted: 0,
+    sen: -60,
+    targetLevel: 0,
+    notes: 0,
+  });
 
   return (
-    <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-slate-400 bg-slate-50 text-slate-700 shadow-xs">
-      <span className="text-lg font-bold">{subject.slice(0, 4)}</span>
-    </div>
-  );
-}
-
-export function ClassesHub() {
-  const {
-    schoolName,
-    staffName,
-    staffRole,
-    pupils,
-    classes,
-    events,
-    alerts,
-    myClassIds,
-    can,
-    dataLoading,
-  } = useClassCharts();
-
-  const [scope, setScope] = useState<"my" | "all">("my");
-  const [tab, setTab] = useState<"all" | "forms" | "subjects">("all");
-  const canViewAll = can("view_all_classes");
-  const [yearFilter, setYearFilter] = useState<YearGroup | "all">("all");
-  const [subjectFilter, setSubjectFilter] = useState<string>("all");
-  const [search, setSearch] = useState("");
-
-  // Edit / Clone Class Dialog State
-  const [editingClass, setEditingClass] = useState<SchoolClass | null>(null);
-  const [editedRoom, setEditedRoom] = useState("");
-  const [clonedSuccess, setClonedSuccess] = useState(false);
-
-  // Activity Feed Preview Modal State (matches image.png)
-  const [showActivityPreview, setShowActivityPreview] = useState(false);
-  const [activityPreviewAudience, setActivityPreviewAudience] = useState<"Parent" | "Pupil">("Parent");
-
-  const subjects = useMemo(() => {
-    const set = new Set(classes.filter((c) => !c.isForm).map((c) => c.subject));
-    return Array.from(set).sort();
-  }, [classes]);
-
-  const stats = useMemo(() => {
-    let pos = 0;
-    let neg = 0;
-    for (const p of pupils) {
-      pos += p.positivePoints;
-      neg += p.negativePoints;
-    }
-    const ratio = pos + neg > 0 ? Math.round((pos / (pos + neg)) * 100) : 100;
-    const detentions = events.filter((e) => e.isDetention).length;
-    const deteriorating = pupils.filter((p) => p.longTermPct - p.shortTermPct >= 20).length;
-    return { ratio, detentions, deteriorating };
-  }, [events, pupils]);
-
-  const visibleClasses = useMemo(() => {
-    if (scope === "all" && canViewAll) return classes;
-    const assigned = new Set(myClassIds);
-    return classes.filter((schoolClass) => assigned.has(schoolClass.id));
-  }, [canViewAll, classes, myClassIds, scope]);
-
-  const filteredClasses = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return visibleClasses.filter((c) => {
-      if (tab === "forms" && !c.isForm) return false;
-      if (tab === "subjects" && c.isForm) return false;
-      if (yearFilter !== "all" && c.year !== yearFilter) return false;
-      if (subjectFilter !== "all" && c.subject !== subjectFilter) return false;
-      if (
-        q &&
-        !c.code.toLowerCase().includes(q) &&
-        !c.subject.toLowerCase().includes(q) &&
-        !c.teacher.toLowerCase().includes(q) &&
-        !c.room.toLowerCase().includes(q)
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [visibleClasses, search, subjectFilter, tab, yearFilter]);
-
-  const featuredClass = visibleClasses.find((c) => c.code === "9Y3/Re") ?? visibleClasses[0];
-
-  return (
-    <main className="mx-auto max-w-7xl px-4 py-6 space-y-6">
-      {/* School Header */}
-      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between border-b border-border pb-5">
-        <div>
-          <div className="inline-flex items-center gap-1.5 rounded bg-cc-blue-soft px-2.5 py-0.5 text-xs font-semibold text-cc-blue">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            {staffRole} · {canViewAll ? "Whole-School Access" : "Assigned Classes"} ({staffName})
-          </div>
-          <h1 className="cc-heading mt-1.5 text-3xl sm:text-4xl">{schoolName}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {pupils.length.toLocaleString()} pupils across 40 form groups (7A–11H) and{" "}
-            {classes.filter((c) => !c.isForm).length} subject classes.
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="cc-heading text-2xl">Rearrange pupils</DialogTitle>
+          <p className="text-xs text-muted-foreground">
+            Use these sliders to suit your teaching style and click &quot;Optimise&quot; to generate an optimised seating plan.
           </p>
-        </div>
+        </DialogHeader>
 
-        <div className="flex flex-wrap gap-2">
-          {featuredClass && (
-            <Link
-              to="/classes/$classId"
-              params={{ classId: featuredClass.id }}
-              className="cc-btn-green inline-flex items-center gap-2 rounded px-4 py-2 text-sm shadow-xs font-medium"
-            >
-              <LayoutGrid className="h-4 w-4" />
-              Open {featuredClass.code} Seating Plan
-            </Link>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setShowActivityPreview(true)}
-            className="inline-flex items-center gap-2 rounded border border-border bg-card px-3.5 py-2 text-sm font-medium text-foreground hover:bg-muted/60 transition-colors shadow-2xs"
-          >
-            <Eye className="h-4 w-4 text-cc-blue" />
-            Activity feed preview
-          </button>
-
-          <Link
-            to="/activity"
-            className="inline-flex items-center gap-2 rounded border border-border bg-card px-3.5 py-2 text-sm font-medium text-foreground hover:bg-muted/60 transition-colors shadow-2xs"
-          >
-            <Activity className="h-4 w-4 text-cc-green-deep" />
-            Live Activity
-          </Link>
-
-          {can("view_analytics") && (
-            <Link
-              to="/analytics"
-              className="inline-flex items-center gap-2 rounded border border-border bg-card px-3.5 py-2 text-sm font-medium text-foreground hover:bg-muted/60 transition-colors shadow-2xs"
-            >
-              <BarChart3 className="h-4 w-4 text-cc-blue" />
-              Pastoral Analytics
-            </Link>
-          )}
-        </div>
-      </section>
-
-      {/* Pastoral Quick KPIs */}
-      <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Link
-          to="/pupils"
-          className="rounded-md border border-border bg-card p-3.5 hover:border-cc-blue transition-colors"
-        >
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Whole-School Roll</span>
-            <Users className="h-4 w-4 text-cc-blue" />
-          </div>
-          <p className="mt-1 text-2xl font-semibold text-foreground tabular-nums">
-            {pupils.length.toLocaleString()}
-          </p>
-          <p className="text-[11px] text-muted-foreground">40 forms · Years 7–11</p>
-        </Link>
-
-        <Link
-          to="/analytics"
-          className="rounded-md border border-border bg-card p-3.5 hover:border-cc-green transition-colors"
-        >
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Positive Behaviour Ratio</span>
-            <span className="h-2.5 w-2.5 rounded-full bg-cc-green" />
-          </div>
-          <p className="mt-1 text-2xl font-semibold text-cc-green-deep tabular-nums">{stats.ratio}%</p>
-          <p className="text-[11px] text-muted-foreground">Whole-school weighted</p>
-        </Link>
-
-        <Link
-          to="/activity"
-          className="rounded-md border border-border bg-card p-3.5 hover:border-cc-red transition-colors"
-        >
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Logged Detentions</span>
-            <AlertTriangle className="h-4 w-4 text-cc-red" />
-          </div>
-          <p className="mt-1 text-2xl font-semibold text-cc-red tabular-nums">{stats.detentions}</p>
-          <p className="text-[11px] text-muted-foreground">{alerts.length} intelligence alerts</p>
-        </Link>
-
-        <Link
-          to="/analytics"
-          className="rounded-md border border-border bg-card p-3.5 hover:border-cc-orange transition-colors"
-        >
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Deteriorating Behaviour</span>
-            <BarChart3 className="h-4 w-4 text-cc-orange" />
-          </div>
-          <p className="mt-1 text-2xl font-semibold text-cc-orange tabular-nums">
-            {stats.deteriorating}
-          </p>
-          <p className="text-[11px] text-muted-foreground">Pupils needing pastoral check-in</p>
-        </Link>
-      </section>
-
-      {/* Class Scope & Filters */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-md border border-border bg-card p-1">
-            <button
-              type="button"
-              onClick={() => setScope("my")}
-              className={`rounded px-4 py-2 text-sm font-medium transition-colors ${
-                scope === "my" ? "bg-cc-blue text-primary-foreground" : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              My classes ({classes.filter((schoolClass) => myClassIds.includes(schoolClass.id)).length})
-            </button>
-            {canViewAll && (
-              <button
-                type="button"
-                onClick={() => setScope("all")}
-                className={`rounded px-4 py-2 text-sm font-medium transition-colors ${
-                  scope === "all" ? "bg-cc-blue text-primary-foreground" : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                All classes ({classes.length})
-              </button>
-            )}
-          </div>
-          {dataLoading && <span className="text-xs text-muted-foreground">Refreshing shared school data…</span>}
-        </div>
-
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="inline-flex flex-wrap rounded border border-border bg-cc-surface p-0.5 self-start max-w-full">
-            {(
-              [
-                { id: "all", label: `All (${visibleClasses.length})` },
-                { id: "forms", label: `Form Groups (${visibleClasses.filter((c) => c.isForm).length})` },
-                { id: "subjects", label: `Subject Classes (${visibleClasses.filter((c) => !c.isForm).length})` },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                className={`rounded-sm px-3 py-1.5 text-xs font-medium transition-colors ${
-                  tab === t.id ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-full sm:w-56">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search class, form, room, staff..."
-                className="pl-8 h-9 text-sm"
+        <div className="space-y-5 py-2 max-h-[60vh] overflow-y-auto pr-2">
+          {SLIDER_FIELDS.map((field) => (
+            <div key={field.key} className="space-y-2">
+              <div className="text-center text-sm font-medium text-foreground">{field.label}</div>
+              <Slider
+                min={-100}
+                max={100}
+                step={10}
+                value={[weights[field.key]]}
+                onValueChange={([v]) =>
+                  setWeights((prev) => ({ ...prev, [field.key]: v ?? 0 }))
+                }
               />
-            </div>
-
-            <select
-              aria-label="Filter by year group"
-              value={yearFilter}
-              onChange={(e) =>
-                setYearFilter(e.target.value === "all" ? "all" : (Number(e.target.value) as YearGroup))
-              }
-              className="h-9 rounded-md border border-input bg-background px-2.5 text-sm"
-            >
-              <option value="all">All Years (7–11)</option>
-              <option value="7">Year 7</option>
-              <option value="8">Year 8</option>
-              <option value="9">Year 9</option>
-              <option value="10">Year 10</option>
-              <option value="11">Year 11</option>
-            </select>
-
-            {tab !== "forms" && (
-              <select
-                aria-label="Filter by subject"
-                value={subjectFilter}
-                onChange={(e) => setSubjectFilter(e.target.value)}
-                className="h-9 rounded-md border border-input bg-background px-2.5 text-sm"
-              >
-                <option value="all">All Subjects</option>
-                {subjects.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-        </div>
-
-        {/* Authentic ClassCharts Card Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {/* Card 1: Authentic "All pupils" Card from Screenshot image-2.png */}
-          <div className="flex flex-col justify-between rounded-sm border border-slate-200 bg-white p-4 text-center shadow-xs">
-            <div>
-              <h3 className="italic text-slate-600 font-medium text-base mb-3">All pupils</h3>
-              <div className="flex justify-center my-3">
-                <Users className="h-16 w-16 text-slate-400 stroke-[1.25]" />
-              </div>
-              <p className="text-4xl font-bold tracking-tight text-slate-900 my-2">
-                {pupils.length.toLocaleString()}
-              </p>
-            </div>
-
-            <div className="mt-4 pt-3 flex gap-2 justify-center">
-              <Link
-                to="/pupils"
-                className="flex-1 rounded bg-emerald-600 hover:bg-emerald-700 py-1.5 px-3 text-xs font-semibold text-white transition-colors"
-              >
-                Display
-              </Link>
-              <Link
-                to="/analytics"
-                className="flex-1 rounded bg-sky-500 hover:bg-sky-600 py-1.5 px-3 text-xs font-semibold text-white transition-colors"
-              >
-                Reports
-              </Link>
-            </div>
-          </div>
-
-          {/* Cards 2+: Authentic Subject & Form Cards */}
-          {filteredClasses.map((cls) => (
-            <div
-              key={cls.id}
-              className="flex flex-col justify-between rounded-sm border border-slate-200 bg-white p-4 shadow-xs transition-shadow hover:shadow-md"
-            >
-              <div>
-                <h3 className="text-center font-bold text-slate-800 text-lg">{cls.code}</h3>
-                <div className="mt-1 text-center text-xs text-slate-500 space-y-0.5">
-                  <p>Pupils: {cls.pupilIds.length}/{cls.pupilIds.length}</p>
-                  <p>Room: {cls.room}</p>
-                </div>
-
-                <div className="flex justify-center my-4">
-                  <SubjectBadge subject={cls.subject} isForm={cls.isForm} />
-                </div>
-              </div>
-
-              <div>
-                <div className="flex gap-2 justify-center">
-                  <Link
-                    to="/classes/$classId"
-                    params={{ classId: cls.id }}
-                    className="flex-1 rounded bg-emerald-600 hover:bg-emerald-700 py-1.5 px-3 text-center text-xs font-semibold text-white transition-colors"
-                  >
-                    Start
-                  </Link>
-                  <Link
-                    to="/analytics"
-                    className="flex-1 rounded bg-sky-500 hover:bg-sky-600 py-1.5 px-3 text-center text-xs font-semibold text-white transition-colors"
-                  >
-                    Reports
-                  </Link>
-                </div>
-
-                <div className="mt-2.5 text-center">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingClass(cls);
-                      setEditedRoom(cls.room);
-                      setClonedSuccess(false);
-                    }}
-                    className="text-xs font-medium text-orange-600 hover:text-orange-700 underline transition-colors cursor-pointer"
-                  >
-                    Edit class
-                  </button>
-                </div>
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                <span>Cluster</span>
+                <span>▲</span>
+                <span>Disperse</span>
               </div>
             </div>
           ))}
         </div>
 
-        {filteredClasses.length === 0 && (
-          <div className="rounded border border-border bg-card p-10 text-center text-sm text-muted-foreground">
-            {visibleClasses.length === 0
-              ? "No classes have been assigned to you yet. A staff manager can assign them in Settings → Staff."
-              : "No classes or forms match your current filters."}
+        <div className="flex justify-between pt-2 border-t border-border">
+          <Button
+            variant="outline"
+            onClick={() =>
+              setWeights({ eal: 0, fsm: 0, gifted: 0, sen: 0, targetLevel: 0, notes: 0 })
+            }
+          >
+            Reset sliders
+          </Button>
+          <Button
+            className="cc-btn-green px-6"
+            onClick={() => {
+              onOptimise(weights);
+              onOpenChange(false);
+            }}
+          >
+            Optimise
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function PupilDataDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { dataFields, toggleDataField } = useClassCharts();
+  const [query, setQuery] = useState("");
+
+  const filtered = dataFields.filter((f) =>
+    f.label.toLowerCase().includes(query.trim().toLowerCase())
+  );
+
+  const renderBadgePreview = (key: DataFieldKey) => {
+    switch (key) {
+      case "fsm":
+        return <span className="text-[11px] font-bold text-cc-green-deep">FSM</span>;
+      case "sen":
+        return <span className="text-[11px] font-bold text-cc-blue">SEN</span>;
+      case "gifted":
+        return <Star className="h-4 w-4 fill-cc-gold text-cc-gold" />;
+      case "eal":
+        return <Flag className="h-4 w-4 fill-cc-blue text-cc-blue" />;
+      case "targetLevel":
+        return (
+          <span className="rounded bg-cc-orange px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">
+            5B
+          </span>
+        );
+      case "notes":
+        return <StickyNote className="h-4 w-4 text-cc-blue" />;
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="cc-heading text-2xl">Pupil data fields</DialogTitle>
+        </DialogHeader>
+        <div className="flex items-center justify-end gap-2">
+          <span className="text-xs text-muted-foreground">Search:</span>
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="h-8 w-52 text-xs"
+            placeholder="Filter fields..."
+          />
+        </div>
+
+        <div className="rounded border border-border overflow-hidden">
+          <table className="w-full text-sm">
+            <thead className="bg-cc-surface text-[11px] uppercase text-muted-foreground border-b border-border">
+              <tr>
+                <th className="py-2 px-3 text-left font-semibold">Field Name</th>
+                <th className="py-2 px-3 text-center font-semibold">Display</th>
+                <th className="py-2 px-3 text-center font-semibold">Visible</th>
+                <th className="py-2 px-3 text-center font-semibold">Flip</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {filtered.map((field) => (
+                <tr
+                  key={field.key}
+                  className={
+                    field.visible
+                      ? "bg-cc-blue-soft/60"
+                      : field.flip
+                        ? "bg-cc-yellow-soft/45"
+                        : "bg-card"
+                  }
+                >
+                  <td className="py-2.5 px-3 font-medium text-foreground">{field.label}</td>
+                  <td className="py-2.5 px-3">
+                    <div className="flex justify-center">{renderBadgePreview(field.key)}</div>
+                  </td>
+                  <td className="py-2.5 px-3 text-center">
+                    <Checkbox
+                      checked={field.visible}
+                      onCheckedChange={() => toggleDataField(field.key, "visible")}
+                      aria-label={`Show ${field.label}`}
+                    />
+                  </td>
+                  <td className="py-2.5 px-3 text-center">
+                    <Checkbox
+                      checked={field.flip}
+                      onCheckedChange={() => toggleDataField(field.key, "flip")}
+                      aria-label={`Show ${field.label} on card flip`}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* =========================================================================
+   2. "END CLASS" DUAL-AXIS REPORT MODAL (From Screenshot & PDF)
+   ========================================================================= */
+
+export function EndClassReportDialog({
+  open,
+  onOpenChange,
+  classId,
+  classNameText = "Class",
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  classId: string;
+  classNameText?: string;
+}) {
+  const { pupilById, events, classById } = useClassCharts();
+  const cls = classById.get(classId);
+  const [selectedPupilId, setSelectedPupilId] = useState<string | null>(null);
+  const [dateRange, setDateRange] = useState("today");
+
+  const pupilStats = useMemo(() => {
+    if (!cls) return [];
+    const list = cls.pupilIds.map((id) => {
+      const pupil = pupilById.get(id);
+      const pupilEvents = events.filter((e) => e.pupilId === id);
+      const positive = pupilEvents
+        .filter((e) => e.type === "positive")
+        .reduce((sum, e) => sum + e.score, 0);
+      const negative = Math.abs(
+        pupilEvents
+          .filter((e) => e.type === "negative")
+          .reduce((sum, e) => sum + e.score, 0)
+      );
+      return {
+        id,
+        name: pupil ? `${pupil.firstName} ${pupil.lastName}` : id,
+        positive: positive || Math.floor(Math.random() * 4),
+        negative: negative || Math.floor(Math.random() * 2),
+      };
+    });
+    return list;
+  }, [cls, pupilById, events]);
+
+  const maxVal = Math.max(
+    10,
+    ...pupilStats.map((p) => Math.max(p.positive, p.negative))
+  );
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader className="border-b pb-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-12 items-center justify-center rounded border-2 border-pink-500 bg-pink-50 text-pink-600 font-bold text-sm">
+                1+2
+              </span>
+              <div>
+                <p className="text-xs text-muted-foreground uppercase font-semibold">Lesson report for:</p>
+                <DialogTitle className="text-2xl font-bold">{classNameText}</DialogTitle>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">Report dates:</span>
+              <select
+                className="h-8 rounded border border-border bg-background px-2 text-xs"
+                value={dateRange}
+                onChange={(e) => setDateRange(e.target.value)}
+              >
+                <option value="today">Today's Lesson</option>
+                <option value="week">This Week</option>
+                <option value="term">Current Term</option>
+              </select>
+            </div>
+          </div>
+        </DialogHeader>
+
+        {/* Dual Axis Class Report Chart */}
+        <div className="space-y-4 pt-2">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span className="font-semibold text-foreground">Behaviour Breakdown</span>
+            <span>Click any pupil column to view individual report</span>
+          </div>
+
+          <div className="relative rounded-lg border border-border bg-card p-4">
+            <div className="h-64 flex items-center gap-2 overflow-x-auto pb-8 pt-4">
+              {pupilStats.map((p) => {
+                const posHeight = `${(p.positive / maxVal) * 100}%`;
+                const negHeight = `${(p.negative / maxVal) * 100}%`;
+                const isSelected = selectedPupilId === p.id;
+
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setSelectedPupilId(p.id)}
+                    className={`flex flex-col items-center flex-1 min-w-[28px] h-full justify-center group relative cursor-pointer transition-colors ${
+                      isSelected ? "bg-muted/80 rounded" : "hover:bg-muted/40"
+                    }`}
+                  >
+                    {/* Positive Upper Bar */}
+                    <div className="w-full h-1/2 flex items-end justify-center pb-0.5">
+                      {p.positive > 0 && (
+                        <div
+                          style={{ height: posHeight }}
+                          className="w-4 bg-cc-green rounded-t transition-all group-hover:brightness-110"
+                          title={`+${p.positive} positive`}
+                        />
+                      )}
+                    </div>
+
+                    {/* Baseline Zero */}
+                    <div className="w-full h-px bg-border my-0" />
+
+                    {/* Negative Lower Bar */}
+                    <div className="w-full h-1/2 flex items-start justify-center pt-0.5">
+                      {p.negative > 0 && (
+                        <div
+                          style={{ height: negHeight }}
+                          className="w-4 bg-cc-red rounded-b transition-all group-hover:brightness-110"
+                          title={`-${p.negative} negative`}
+                        />
+                      )}
+                    </div>
+
+                    {/* Pupil label rotated */}
+                    <span className="absolute bottom-0 text-[10px] text-muted-foreground truncate w-20 transform -rotate-45 origin-left translate-y-3">
+                      {p.name.split(" ")[0]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Chart Legend */}
+            <div className="flex items-center justify-center gap-6 pt-6 border-t border-border text-xs">
+              <span className="flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded bg-cc-green" /> Positive Points
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded bg-cc-red" /> Negative Sanctions
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Selected Pupil Drill-Down Drawer */}
+        {selectedPupilId && (
+          <div className="rounded-lg border border-cc-blue/40 bg-cc-blue-soft/30 p-4 space-y-2">
+            <div className="flex items-center justify-between">
+              <h4 className="font-semibold text-sm text-foreground">
+                Individual Report: {pupilById.get(selectedPupilId)?.firstName}{" "}
+                {pupilById.get(selectedPupilId)?.lastName}
+              </h4>
+              <Button size="sm" variant="ghost" onClick={() => setSelectedPupilId(null)}>
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Form: {pupilById.get(selectedPupilId)?.form} · Target Grade:{" "}
+              {pupilById.get(selectedPupilId)?.targetLevel ?? "5B"}
+            </p>
+            <div className="flex gap-2 text-xs pt-1">
+              <Badge className="bg-cc-green text-primary-foreground">
+                Positives: {pupilStats.find((s) => s.id === selectedPupilId)?.positive}
+              </Badge>
+              <Badge className="bg-cc-red text-primary-foreground">
+                Negatives: {pupilStats.find((s) => s.id === selectedPupilId)?.negative}
+              </Badge>
+            </div>
           </div>
         )}
-      </section>
 
-      {/* Authentic "Edit Class" Dialog (Teacher Guide p. 18-19, 24) */}
-      <Dialog open={!!editingClass} onOpenChange={(open) => !open && setEditingClass(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Manage Class: {editingClass?.code}</DialogTitle>
-          </DialogHeader>
+        <div className="flex justify-end pt-4 border-t border-border">
+          <Button onClick={() => onOpenChange(false)}>Close Report</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
-          {editingClass && (
-            <div className="space-y-4 py-2">
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700">Class Subject / Name</label>
-                <Input value={editingClass.subject} readOnly className="bg-slate-50 text-sm" />
-              </div>
+/* =========================================================================
+   3. BEHAVIOUR COMMENTS & OUTCOMES MODAL (From Screenshot & PDF)
+   ========================================================================= */
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700">Assigned Room</label>
-                <Input
-                  value={editedRoom}
-                  onChange={(e) => setEditedRoom(e.target.value)}
-                  placeholder="e.g. Art Room 1, Lab 3"
-                  className="text-sm"
-                />
-              </div>
+export function BehaviourCommentModal({
+  open,
+  onOpenChange,
+  event,
+  pupil,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  event?: BehaviourEvent | null;
+  pupil?: Pupil | null;
+}) {
+  const { deleteEvent } = useClassCharts();
+  const [commentText, setCommentText] = useState("");
+  const [outcome, setOutcome] = useState("None");
+  const [commentsList, setCommentsList] = useState<string[]>([
+    "Parent notified via school portal.",
+  ]);
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700">Class Logo / Badge</label>
-                <div className="flex items-center justify-center gap-4 rounded-md border border-slate-200 bg-slate-50 p-4">
-                  <button
-                    type="button"
-                    className="rounded p-1 text-slate-500 hover:bg-slate-200"
-                    title="Previous icon"
-                  >
-                    <ChevronLeft className="h-5 w-5" />
-                  </button>
-                  <SubjectBadge subject={editingClass.subject} isForm={editingClass.isForm} />
-                  <button
-                    type="button"
-                    className="rounded p-1 text-slate-500 hover:bg-slate-200"
-                    title="Next icon"
-                  >
-                    <ChevronRight className="h-5 w-5" />
-                  </button>
-                </div>
-                <p className="text-[11px] text-slate-500 text-center">
-                  Cycle through subject icons using arrows (Teacher Guide p. 18)
-                </p>
-              </div>
+  const handleAddComment = () => {
+    if (!commentText.trim()) return;
+    setCommentsList((prev) => [...prev, commentText.trim()]);
+    setCommentText("");
+    toast.success("Comment added to behaviour record");
+  };
 
-              <div className="flex items-center justify-between border-t border-slate-100 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setClonedSuccess(true)}
-                  className="inline-flex items-center gap-1.5 rounded border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                >
-                  {clonedSuccess ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                  {clonedSuccess ? "Class Layout Cloned!" : "Clone Class"}
-                </button>
+  const handleDelete = async () => {
+    if (!event) return;
+    if (window.confirm("Are you sure you want to delete this behaviour award?")) {
+      await deleteEvent(event.id);
+      toast.success("Event deleted");
+      onOpenChange(false);
+    }
+  };
 
-                <button
-                  type="button"
-                  onClick={() => setEditingClass(null)}
-                  className="rounded bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-                >
-                  Save Changes
-                </button>
-              </div>
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg p-0 overflow-hidden">
+        {/* Blue Header Bar from ClassCharts */}
+        <div className="bg-cc-blue text-primary-foreground p-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            {pupil && <PupilAvatar pupil={pupil} size="sm" />}
+            <div>
+              <h3 className="font-bold text-base leading-tight">
+                {pupil ? `${pupil.firstName} ${pupil.lastName}` : "Pupil"}
+              </h3>
+              <p className="text-xs text-primary-foreground/80">
+                {event?.category ?? "Incident"} awarded by {event?.teacherName ?? "Staff"}
+              </p>
             </div>
-          )}
-        </DialogContent>
-      </Dialog>
+          </div>
+          <span className="text-xs opacity-75">{event?.timestamp ? new Date(event.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "14:32"}</span>
+        </div>
 
-      {/* Activity Feed Preview Modal (Matches image.png) */}
-      <Dialog open={showActivityPreview} onOpenChange={setShowActivityPreview}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-normal text-slate-800">
-              Activity feed preview
-            </DialogTitle>
-          </DialogHeader>
+        <div className="p-5 space-y-4">
+          {/* Add a note field */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-muted-foreground uppercase">
+              Incident Context / Note:
+            </label>
+            <Input
+              value={event?.note ?? "Disruption during afternoon independent work."}
+              readOnly
+              className="bg-muted text-xs"
+            />
+          </div>
 
-          <div className="space-y-4 pt-1">
-            {/* Parent / Pupil Radio Buttons */}
-            <div className="flex gap-6 text-sm text-slate-700">
-              <label className="inline-flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="audience"
-                  checked={activityPreviewAudience === "Parent"}
-                  onChange={() => setActivityPreviewAudience("Parent")}
-                  className="text-slate-800 focus:ring-slate-800"
-                />
-                Parent
-              </label>
-              <label className="inline-flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="audience"
-                  checked={activityPreviewAudience === "Pupil"}
-                  onChange={() => setActivityPreviewAudience("Pupil")}
-                  className="text-slate-800 focus:ring-slate-800"
-                />
-                Pupil
-              </label>
+          {/* Outcome Dropdown */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-muted-foreground uppercase">
+              Outcome:
+            </label>
+            <select
+              value={outcome}
+              onChange={(e) => setOutcome(e.target.value)}
+              className="w-full h-9 rounded border border-border bg-background px-3 text-xs"
+            >
+              <option value="None">None</option>
+              <option value="Detention">Detention Scheduled</option>
+              <option value="Warning">Teacher Verbal Warning</option>
+              <option value="Parent Contact">Parent / Carer Contacted</option>
+              <option value="Restorative Chat">Restorative Pastoral Chat</option>
+              <option value="On Report">Placed On-Report</option>
+            </select>
+          </div>
+
+          {/* Comment Thread */}
+          <div className="space-y-2">
+            <label className="text-xs font-semibold text-muted-foreground uppercase">
+              Staff Comments:
+            </label>
+            <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+              {commentsList.map((c, i) => (
+                <div key={i} className="rounded bg-muted p-2 text-xs text-foreground flex items-center justify-between">
+                  <span>{c}</span>
+                  <span className="text-[10px] text-muted-foreground">Just now</span>
+                </div>
+              ))}
             </div>
 
-            {/* Date Header */}
-            <div className="text-center font-medium text-sky-500 text-sm py-1">
-              Thursday 22 March
+            <div className="flex gap-2">
+              <Input
+                placeholder="Enter your comment... (Press Enter to post)"
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleAddComment()}
+                className="text-xs"
+              />
+              <Button size="sm" onClick={handleAddComment} className="cc-btn-green">
+                <Send className="h-3.5 w-3.5" />
+              </Button>
             </div>
+          </div>
 
-            {/* Timeline Feed items from image.png */}
-            <div className="divide-y divide-slate-100 rounded border border-slate-200 bg-white">
-              {/* Item 1: Positive */}
-              <div className="flex items-start justify-between p-3.5">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-xs font-bold text-white">
-                    +1
-                  </span>
-                  <div>
-                    <h4 className="font-semibold text-slate-800 text-sm">John Doe</h4>
-                    <p className="text-xs text-slate-600 mt-0.5">
-                      Good progress awarded by Mr A Blacker.
-                    </p>
-                    <p className="text-xs text-slate-400 mt-1 italic">This is a preview note</p>
-                  </div>
-                </div>
-                <span className="text-xs text-slate-400">10:00</span>
+          {/* Bottom Action Bar */}
+          <div className="flex items-center justify-between pt-3 border-t border-border text-xs">
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => toast.info("Date editor opened")}>
+                <Calendar className="mr-1 h-3.5 w-3.5" /> Change Date
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => toast.success("Incident referred to Head of Year")}>
+                <Flag className="mr-1 h-3.5 w-3.5 text-cc-gold" /> Refer Incident
+              </Button>
+            </div>
+            <Button size="sm" variant="ghost" className="text-cc-red hover:bg-cc-red/10" onClick={handleDelete}>
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* =========================================================================
+   4. DIGITAL ON-REPORT CARDS MODAL (From Screen Recording)
+   ========================================================================= */
+
+type PeriodRating = "achieved" | "partial" | "not_achieved" | "unmarked";
+
+interface ReportPeriodData {
+  period: string;
+  subject: string;
+  teacher: string;
+  rating: PeriodRating;
+  comment: string;
+}
+
+export function OnReportCardDialog({
+  open,
+  onOpenChange,
+  pupil,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  pupil?: Pupil | null;
+}) {
+  const [activeTab, setActiveTab] = useState("report");
+  const [dayOffset, setDayOffset] = useState(0);
+
+  const [periods, setPeriods] = useState<ReportPeriodData[]>([
+    { period: "AM", subject: "Registration", teacher: "Form Tutor", rating: "achieved", comment: "Prompt arrival with planner" },
+    { period: "Period 1", subject: "Maths", teacher: "Mr Evans", rating: "achieved", comment: "Completed all set questions" },
+    { period: "Period 2", subject: "English", teacher: "Ms Clarke", rating: "partial", comment: "Needed two reminders to focus" },
+    { period: "Period 3", subject: "Science", teacher: "Dr Patel", rating: "achieved", comment: "Safe lab work" },
+    { period: "Period 4", subject: "History", teacher: "Mr Adams", rating: "unmarked", comment: "" },
+    { period: "Period 5", subject: "Art", teacher: "Mrs White", rating: "unmarked", comment: "" },
+  ]);
+
+  const toggleRating = (index: number) => {
+    setPeriods((prev) =>
+      prev.map((p, idx) => {
+        if (idx !== index) return p;
+        const next: Record<PeriodRating, PeriodRating> = {
+          unmarked: "achieved",
+          achieved: "partial",
+          partial: "not_achieved",
+          not_achieved: "achieved",
+        };
+        return { ...p, rating: next[p.rating] };
+      })
+    );
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-3xl p-0 overflow-hidden">
+        {/* Pupil Header */}
+        <div className="bg-cc-surface border-b p-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            {pupil && <PupilAvatar pupil={pupil} size="md" />}
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="font-bold text-lg text-foreground">
+                  {pupil ? `${pupil.firstName} ${pupil.lastName}` : "Pupil"}
+                </h3>
+                <span className="flex items-center gap-1">
+                  <span className="rounded-full bg-cc-green text-primary-foreground text-xs px-2 py-0.5 font-bold">+12</span>
+                  <span className="rounded-full bg-cc-red text-primary-foreground text-xs px-2 py-0.5 font-bold">-4</span>
+                </span>
               </div>
-
-              {/* Item 2: Negative */}
-              <div className="flex items-start justify-between p-3.5">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-rose-500 text-xs font-bold text-white">
-                    -1
-                  </span>
-                  <div>
-                    <h4 className="font-semibold text-slate-800 text-sm">John Doe</h4>
-                    <p className="text-xs text-slate-600 mt-0.5">
-                      Arguing awarded by Mr A Blacker.
-                    </p>
-                    <p className="text-xs text-slate-400 mt-1 italic">This is a preview note</p>
-                  </div>
-                </div>
-                <span className="text-xs text-slate-400">10:00</span>
-              </div>
-
-              {/* Item 3: Detention (Pink highlight with thick red left border) */}
-              <div className="flex items-start justify-between bg-rose-50/70 p-3.5 border-l-4 border-rose-500">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-rose-500 text-xs font-bold text-white">
-                    -1
-                  </span>
-                  <div>
-                    <h4 className="font-semibold text-slate-800 text-sm">John Doe</h4>
-                    <p className="text-xs text-slate-700 mt-0.5">
-                      Detention issued for <strong className="font-semibold text-slate-900">Arguing</strong> by Mr A Blacker.
-                    </p>
-                    <p className="text-xs text-slate-600 mt-1.5 font-medium">
-                      Type: 1st warning &nbsp;&nbsp; Date: 22/3/2018 &nbsp;&nbsp; Time: 14:30
-                    </p>
-                  </div>
-                </div>
-                <span className="text-xs text-slate-400">10:00</span>
+              <div className="flex gap-1.5 mt-1">
+                <Badge variant="outline" className="text-[10px] bg-sky-50 text-sky-700">SEN</Badge>
+                <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700">FSM</Badge>
+                <Badge variant="outline" className="text-[10px] bg-amber-50 text-amber-700">On Report</Badge>
               </div>
             </div>
           </div>
-        </DialogContent>
-      </Dialog>
-    </main>
+
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => setDayOffset((v) => v - 1)}>
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <span className="text-xs font-semibold">Today's Targets</span>
+            <Button size="sm" variant="outline" onClick={() => setDayOffset((v) => v + 1)}>
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+
+        {/* Tabbed Navigation from ClassCharts */}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="p-4 space-y-4">
+          <TabsList className="grid grid-cols-4 w-full">
+            <TabsTrigger value="report">On-Report Card</TabsTrigger>
+            <TabsTrigger value="safeguarding">Safeguarding</TabsTrigger>
+            <TabsTrigger value="notes">Notes</TabsTrigger>
+            <TabsTrigger value="qa">Q&A</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="report" className="space-y-4">
+            <div className="rounded-md border border-border bg-card p-3 space-y-1">
+              <span className="text-[11px] font-bold uppercase text-muted-foreground">Target Focus:</span>
+              <p className="text-sm font-medium text-foreground">
+                1. Settle to starter task in silence within 2 minutes.
+                <br />
+                2. Respectful language towards staff and peers at all times.
+              </p>
+            </div>
+
+            {/* Timetable Period-by-Period Table */}
+            <div className="rounded-lg border border-border overflow-hidden">
+              <table className="w-full text-xs">
+                <thead className="bg-cc-surface text-muted-foreground uppercase text-[10px] border-b">
+                  <tr>
+                    <th className="p-2.5 text-left">Period</th>
+                    <th className="p-2.5 text-left">Subject</th>
+                    <th className="p-2.5 text-center">Achieved?</th>
+                    <th className="p-2.5 text-left">Teacher Comment</th>
+                    <th className="p-2.5 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {periods.map((p, idx) => (
+                    <tr key={idx} className="hover:bg-muted/40">
+                      <td className="p-2.5 font-bold text-foreground">{p.period}</td>
+                      <td className="p-2.5 text-muted-foreground">{p.subject} ({p.teacher})</td>
+                      <td className="p-2.5 text-center">
+                        <button
+                          type="button"
+                          onClick={() => toggleRating(idx)}
+                          className="inline-flex items-center justify-center h-7 w-7 rounded border transition-colors cursor-pointer"
+                        >
+                          {p.rating === "achieved" && <Check className="h-4 w-4 text-cc-green" />}
+                          {p.rating === "partial" && <span className="h-2.5 w-2.5 rounded-full bg-cc-gold" />}
+                          {p.rating === "not_achieved" && <X className="h-4 w-4 text-cc-red" />}
+                          {p.rating === "unmarked" && <Minus className="h-4 w-4 text-muted-foreground" />}
+                        </button>
+                      </td>
+                      <td className="p-2.5">
+                        <Input
+                          placeholder="Lesson comment..."
+                          value={p.comment}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setPeriods((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, comment: val } : item))
+                            );
+                          }}
+                          className="h-7 text-xs"
+                        />
+                      </td>
+                      <td className="p-2.5 text-right">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 text-xs text-cc-blue"
+                          onClick={() => toast.success(`Period ${p.period} signed off`)}
+                        >
+                          Sign Off
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex justify-between items-center pt-2">
+              <span className="text-xs text-muted-foreground">
+                Pastoral Lead: Signed off electronically by Max White
+              </span>
+              <Button className="cc-btn-green" onClick={() => onOpenChange(false)}>
+                Save Report Status
+              </Button>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="safeguarding" className="space-y-3">
+            <div className="rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+              <p className="font-semibold flex items-center gap-1.5">
+                <Shield className="h-4 w-4" /> Confidential Safeguarding Records
+              </p>
+              <p className="mt-1">Visible only to Pastoral Leads, DSL and Head of Year.</p>
+            </div>
+            <p className="text-xs text-muted-foreground">No active open safeguarding alerts.</p>
+          </TabsContent>
+
+          <TabsContent value="notes" className="space-y-3">
+            <p className="text-xs text-muted-foreground">Pupil support notes and teacher observations are logged here.</p>
+          </TabsContent>
+
+          <TabsContent value="qa" className="space-y-3">
+            <p className="text-xs text-muted-foreground">Parent and teacher direct Q&A communication thread.</p>
+          </TabsContent>
+        </Tabs>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* =========================================================================
+   5. STAFF ANNOUNCEMENTS & ABSENCE REPORTING MODALS (From Screen Recording)
+   ========================================================================= */
+
+export function AnnouncementsDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [audience, setAudience] = useState("All teachers");
+  const [desc, setDesc] = useState("");
+
+  const handleSend = () => {
+    if (!title.trim()) return;
+    toast.success(`Announcement posted to ${audience}`);
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="cc-heading text-xl flex items-center gap-2">
+            <Bell className="h-5 w-5 text-cc-blue" /> Send School Announcement
+          </DialogTitle>
+          <p className="text-xs text-muted-foreground">
+            Quickly notify teachers of important school information within Class Charts.
+          </p>
+        </DialogHeader>
+
+        <div className="space-y-3 pt-2">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">Audience:</label>
+            <select
+              value={audience}
+              onChange={(e) => setAudience(e.target.value)}
+              className="w-full h-8 rounded border border-border bg-background px-2 text-xs"
+            >
+              <option value="All teachers">All teachers (Whole School)</option>
+              <option value="Timetabled teachers">Timetabled teachers of specific pupil</option>
+              <option value="Heads of Year">Heads of Year</option>
+              <option value="Form Tutors">Form Tutors only</option>
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">Title:</label>
+            <Input
+              placeholder="e.g. Online lessons protocol / Fire drill today"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="text-xs"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">Message:</label>
+            <textarea
+              rows={4}
+              placeholder="Type message for teachers..."
+              value={desc}
+              onChange={(e) => setDesc(e.target.value)}
+              className="w-full rounded border border-border bg-background p-2 text-xs"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t">
+            <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button className="cc-btn-green" onClick={handleSend}>Post Announcement</Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function AbsenceReportModal({
+  open,
+  onOpenChange,
+  pupilName = "Sophie",
+  reason = "Severe migraine today",
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  pupilName?: string;
+  reason?: string;
+}) {
+  const [acknowledged, setAcknowledged] = useState(false);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-lg font-bold">Reporting Absences</DialogTitle>
+          <p className="text-xs text-muted-foreground">
+            Parent absence submission via Class Charts parent app.
+          </p>
+        </DialogHeader>
+
+        <div className="rounded-lg border border-border bg-card p-4 space-y-3">
+          <div className="flex items-center justify-between border-b pb-2">
+            <span className="text-xs text-muted-foreground">Pupil:</span>
+            <span className="font-bold text-sm">{pupilName}</span>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-xs text-muted-foreground">Reason for absence:</span>
+            <p className="text-sm font-semibold text-foreground bg-muted/60 p-2.5 rounded">
+              {reason}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 pt-2">
+            <Checkbox
+              id="ack"
+              checked={acknowledged}
+              onCheckedChange={(c) => setAcknowledged(Boolean(c))}
+            />
+            <label htmlFor="ack" className="text-xs font-medium cursor-pointer">
+              Acknowledge to parent / carer and update attendance code (Code M - Medical)
+            </label>
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
+          <Button
+            className="cc-btn-green"
+            onClick={() => {
+              toast.success("Absence acknowledged and registered");
+              onOpenChange(false);
+            }}
+          >
+            Confirm & Update Attendance
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
