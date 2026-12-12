@@ -303,7 +303,9 @@ export function ClassesHub() {
 
           <div className="p-4 pt-0 grid grid-cols-2 gap-2">
             <Link
-              to="/_authenticated/pupils"
+          
+	           to="/pupils"
+
               className="flex items-center justify-center rounded-md bg-[#28a745] hover:bg-[#218838] py-2 text-xs font-bold text-white shadow-xs transition-colors"
             >
               Display
