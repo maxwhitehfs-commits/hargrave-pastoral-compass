@@ -299,15 +299,7 @@ function ClassSeatingPlanPage() {
     setUnseatedDrawerOpen(true);
   };
 
-    const seated = slots.filter((s) => s.kind === "pupil");
-    if (seated.length === 0) return;
-    const chosen = seated[Math.floor(Math.random() * seated.length)]!;
-    if (chosen.kind === "pupil") {
-      setRandomHighlightId(chosen.pupilId);
-      const p = pupilById.get(chosen.pupilId);
-      toast(`Random pupil: ${p ? `${p.firstName} ${p.lastName}` : chosen.pupilId}`);
-    }
-  };
+   
 
   const handleRearrange = (weights: Parameters<typeof rearrangeSeatingByData>[3]) => {
     const next = rearrangeSeatingByData(slots, pupilById, noteCounts, weights);
@@ -568,7 +560,16 @@ function ClassSeatingPlanPage() {
                 <SlidersHorizontal className="h-3 w-3" />
                 Pupil Data
               </button>
-            </              <button
+              <button
+                type="button"
+                onClick={() => setPupilDataOpen(true)}
+                className="inline-flex items-center gap-1 rounded border border-border bg-background px-2.5 py-1 text-foreground hover:bg-muted"
+              >
+                <SlidersHorizontal className="h-3 w-3" />
+                Pupil Data
+              </button>
+
+              <button
                 type="button"
                 onClick={handleUnseatAll}
                 className="inline-flex items-center gap-1 rounded border border-red-300 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-2.5 py-1 text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/40 text-xs font-medium"
@@ -576,7 +577,8 @@ function ClassSeatingPlanPage() {
                 <XCircle className="h-3 w-3" />
                 Unseat all
               </button>
-v>
+            </div>
+
           )}
 
           <div className="flex items-center gap-3 text-muted-foreground">
@@ -653,7 +655,7 @@ v>
                     : "bg-card dark:bg-card border-border hover:border-primary/50 text-foreground shadow-xs hover:shadow-md"
                 } ${influenceBorder}`}
               >
-                {/* Top desk bar: Avatar + Net Score Badge + Seating Pin */}
+                               {/* Top desk bar: Avatar + Net Score Badge + Seating Pin */}
                 <div className="flex items-center justify-between gap-1 mb-1.5">
                   <div className="flex items-center gap-1.5">
                     {showPhotos ? (
@@ -662,6 +664,16 @@ v>
                       <div className="w-6 h-6 rounded-full bg-muted text-foreground flex items-center justify-center font-bold text-[10px]">
                         {p.firstName[0]}
                       </div>
+                    )}
+                    {p.seatingPref !== "none" && (
+                      <Pin
+                        className={`h-3 w-3 ${
+                          p.seatingPref === "front" ? "text-cc-gold fill-cc-gold" : "text-slate-400"
+                        }`}
+                      />
+                    )}
+                  </div>
+v>
                     )}
 
                     )}
