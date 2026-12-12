@@ -265,7 +265,40 @@ function ClassSeatingPlanPage() {
     setUnseatedDrawerOpen(false);
   };
 
-  const handlePickRandom = () => {
+   const handlePickRandom = () => {
+    const seated = slots.filter((s) => s.kind === "pupil");
+    if (seated.length === 0) {
+      if (pupils.length > 0) {
+        const p = pupils[Math.floor(Math.random() * pupils.length)]!;
+        setRandomHighlightId(p.id);
+        setQuickPupilId(p.id);
+        setSidebarTab("positive");
+        toast.success(`Random pupil selected: ${p.firstName} ${p.lastName}`);
+      }
+      return;
+    }
+    const chosen = seated[Math.floor(Math.random() * seated.length)]!;
+    if (chosen.kind === "pupil") {
+      setRandomHighlightId(chosen.pupilId);
+      setQuickPupilId(chosen.pupilId);
+      setSidebarTab("positive");
+      const p = pupilById.get(chosen.pupilId);
+      toast.success(`Random pupil: ${p ? `${p.firstName} ${p.lastName}` : chosen.pupilId}`);
+    }
+  };
+
+  const handleUnseatAll = () => {
+    const next: DeskSlot[] = slots.map((s, idx) => ({
+      slotId: s.slotId || `slot-${idx}`,
+      deskIndex: idx,
+      kind: "empty",
+      shape: s.shape || "single",
+    }));
+    setSeatingGrid(cls.id, next);
+    toast.info("All pupils unseated into the unseated tray");
+    setUnseatedDrawerOpen(true);
+  };
+
     const seated = slots.filter((s) => s.kind === "pupil");
     if (seated.length === 0) return;
     const chosen = seated[Math.floor(Math.random() * seated.length)]!;
