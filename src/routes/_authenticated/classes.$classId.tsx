@@ -568,7 +568,7 @@ function ClassSeatingPlanPage() {
                 <SlidersHorizontal className="h-3 w-3" />
                 Pupil Data
               </button>
-
+              >
               <button
                 type="button"
                 onClick={handleUnseatAll}
