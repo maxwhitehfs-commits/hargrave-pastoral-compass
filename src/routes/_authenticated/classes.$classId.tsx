@@ -568,7 +568,15 @@ function ClassSeatingPlanPage() {
                 <SlidersHorizontal className="h-3 w-3" />
                 Pupil Data
               </button>
-            </div>
+            </              <button
+                type="button"
+                onClick={handleUnseatAll}
+                className="inline-flex items-center gap-1 rounded border border-red-300 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-2.5 py-1 text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/40 text-xs font-medium"
+              >
+                <XCircle className="h-3 w-3" />
+                Unseat all
+              </button>
+v>
           )}
 
           <div className="flex items-center gap-3 text-muted-foreground">
@@ -637,13 +645,12 @@ function ClassSeatingPlanPage() {
                     setDragFromIdx(null);
                   }
                 }}
-                onClick={() => handlePupilCardClick(p.id)}
-                className={`group relative cursor-pointer rounded-lg border p-2.5 transition-all select-none hover:shadow-md ${
+                                className={`group relative cursor-pointer rounded-lg border p-2.5 transition-all select-none hover:shadow-md ${
                   isMultiSelected
                     ? "ring-4 ring-red-600 border-red-600 bg-red-50/80 shadow-md"
                     : isRandomHighlighted
                     ? "ring-4 ring-amber-500 bg-amber-50 shadow-lg animate-pulse"
-                    : "bg-[#fef3c7] dark:bg-amber-950/40 border-amber-300 dark:border-amber-800/60 hover:border-amber-400"
+                    : "bg-card dark:bg-card border-border hover:border-primary/50 text-foreground shadow-xs hover:shadow-md"
                 } ${influenceBorder}`}
               >
                 {/* Top desk bar: Avatar + Net Score Badge + Seating Pin */}
@@ -652,6 +659,28 @@ function ClassSeatingPlanPage() {
                     {showPhotos ? (
                       <PupilAvatar pupil={p} size="sm" />
                     ) : (
+                      <div className="w-6 h-6 rounded-full bg-muted text-foreground flex items-center justify-center font-bold text-[10px]">
+                        {p.firstName[0]}
+                      </div>
+                    )}
+
+                    )}
+
+                      <div className="w-6 h-6 rounded-full bg-amber-200 dark:bg-amber-800 flex items-center justify-center font-bold text-[10px]">
+                        {p.firstName[0]}
+                      </div>
+                    )}
+
+                      <div className="w-6 h-6 rounded-full bg-amber-200 dark:bg-amber-800 flex items-center justify-center font-bold text-[10px]">
+                        {p.firstName[0]}
+                      </div>
+                    )}
+                   ) : (
+                      <div className="w-6 h-6 rounded-full bg-amber-200 dark:bg-amber-800 flex items-center justify-center font-bold text-[10px]">
+                        {p.firstName[0]}
+                      </div>
+                    )}
+
                       <div className="w-6 h-6 rounded-full bg-amber-200 dark:bg-amber-800 flex items-center justify-center font-bold text-[10px]">
                         {p.firstName[0]}
                       </div>
