@@ -61,11 +61,11 @@ export const Route = createFileRoute("/_authenticated/classes/$classId")({
 function ClassSeatingPlanPage() {
   const { classId } = Route.useParams();
   const {
-    classes,
+      classes,
     pupils,
     behaviours,
     events,
-    seatingByClass,
+    getSeatingGrid,
     setSeatingGrid,
     awardBehaviour,
     addNote,
@@ -77,21 +77,9 @@ function ClassSeatingPlanPage() {
 
   const slots = useMemo(() => {
     if (!cls) return [];
-    const saved = seatingByClass[cls.id];
-    if (saved && saved.length > 0) return saved;
+    return getSeatingGrid(cls.id);
+  }, [cls, getSeatingGrid]);
 
-    const total = cls.rows * cls.cols;
-    const initial = [];
-    cls.pupilIds.forEach((pid, i) => {
-      if (i < total) {
-        initial.push({ slotId: `slot-${i}`, deskIndex: i, kind: "pupil" as const, pupilId: pid });
-      }
-    });
-    for (let i = cls.pupilIds.length; i < total; i++) {
-      initial.push({ slotId: `slot-${i}`, deskIndex: i, kind: "empty" as const });
-    }
-    return initial;
-  }, [cls, seatingByClass]);
 
   const [showPhotos, setShowPhotos] = useState(true);
   const [showTargetGrade, setShowTargetGrade] = useState(false);
