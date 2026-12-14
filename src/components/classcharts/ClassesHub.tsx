@@ -279,7 +279,7 @@ export function ClassesHub() {
               Display
             </Link>
             <Link
-              to="/_authenticated/analytics"
+              to="/analytics"
               className="flex items-center justify-center rounded-md bg-[#007bff] hover:bg-[#0069d9] py-2 text-xs font-bold text-white shadow-xs transition-colors"
             >
               Reports
@@ -319,7 +319,7 @@ export function ClassesHub() {
             <div className="p-4 pt-0 space-y-2">
               <div className="grid grid-cols-2 gap-2">
                 <Link
-                  to="/_authenticated/classes/$classId"
+                  to="/classes/$classId"
                   params={{ classId: cls.id }}
                   className="flex items-center justify-center rounded-md bg-[#28a745] hover:bg-[#218838] py-2 text-xs font-bold text-white shadow-xs transition-colors"
                 >
