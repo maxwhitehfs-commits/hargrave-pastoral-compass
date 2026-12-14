@@ -100,6 +100,15 @@ const WEEKDAYS = [
 ];
 
 export function ClassesHub() {
+    const [timetableSlots, setTimetableSlots] = useState(() => {
+    try {
+      const saved = localStorage.getItem("hargrave_timetable_slots");
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return TIMETABLE_SLOTS;
+  });
+  const [editTimetableOpen, setEditTimetableOpen] = useState(false);
+
   const { classes, pupils } = useClassCharts();
   const [search, setSearch] = useState("");
   const [yearFilter, setYearFilter] = useState("all");
@@ -174,7 +183,8 @@ export function ClassesHub() {
 
         <div className="border-t lg:border-t-0 lg:border-l border-border pt-4 lg:pt-0 lg:pl-6 overflow-x-auto">
           <div className="flex items-center gap-6 min-w-max">
-            {TIMETABLE_SLOTS.map((slot, idx) => (
+            {timetableSlots.map((slot, idx) => (
+
               <div key={idx} className="flex flex-col text-center">
                 <span className="text-[11px] font-semibold text-muted-foreground">
                   {slot.time}
