@@ -755,7 +755,8 @@ function ClassSeatingPlanPage() {
                   {quickPupil.firstName} {quickPupil.lastName}
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
-                  <span>Year {quickPupil.yearGroup}</span>
+                  <span>Year {quickPupil.year}</span>
+                  
                   <span>·</span>
                   <span>Form {quickPupil.form}</span>
                   {quickPupil.sen && <span className="font-semibold text-amber-600">SEN</span>}
@@ -829,11 +830,12 @@ function ClassSeatingPlanPage() {
                     onClick={() => handleQuickAward(beh.id)}
                     className="flex items-center gap-2.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/20 p-2.5 text-left hover:bg-emerald-100 transition-colors"
                   >
-                    <BehaviourIcon name={beh.icon} polarity="positive" className="h-5 w-5 text-emerald-600 shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <div className="text-xs font-bold text-foreground truncate">{beh.name}</div>
-                      <div className="text-[11px] font-extrabold text-emerald-600">+{beh.points}</div>
-                    </div>
+                   <BehaviourIcon icon={beh.icon} className="h-5 w-5 text-emerald-600 shrink-0" />
+<div className="flex-1 min-w-0">
+  <div className="text-xs font-bold text-foreground truncate">{beh.label}</div>
+  <div className="text-[11px] font-extrabold text-emerald-600">+{beh.points}</div>
+</div>
+
                   </button>
                 ))}
               </div>
@@ -848,11 +850,12 @@ function ClassSeatingPlanPage() {
                     onClick={() => handleQuickAward(beh.id)}
                     className="flex items-center gap-2.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/20 p-2.5 text-left hover:bg-rose-100 transition-colors"
                   >
-                    <BehaviourIcon name={beh.icon} polarity="negative" className="h-5 w-5 text-rose-600 shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <div className="text-xs font-bold text-foreground truncate">{beh.name}</div>
-                      <div className="text-[11px] font-extrabold text-rose-600">{beh.points}</div>
-                    </div>
+                   <BehaviourIcon icon={beh.icon} className="h-5 w-5 text-rose-600 shrink-0" />
+<div className="flex-1 min-w-0">
+  <div className="text-xs font-bold text-foreground truncate">{beh.label}</div>
+  <div className="text-[11px] font-extrabold text-rose-600">{beh.points}</div>
+</div>
+
                   </button>
                 ))}
               </div>
