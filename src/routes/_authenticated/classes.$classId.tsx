@@ -63,7 +63,8 @@ function ClassSeatingPlanPage() {
   const {
       classes,
     pupils,
-    behaviours,
+   behaviourTypes: behaviours = [],
+
     events,
     getSeatingGrid,
     setSeatingGrid,
@@ -353,8 +354,8 @@ function ClassSeatingPlanPage() {
     setSgReason("");
   };
 
-  const positiveBehaviours = behaviours.filter((b) => b.type === "positive");
-  const negativeBehaviours = behaviours.filter((b) => b.type === "negative");
+    const positiveBehaviours = behaviours.filter((b) => b.polarity === "positive");
+  const negativeBehaviours = behaviours.filter((b) => b.polarity === "negative");
 
   return (
     <div className="flex flex-col min-h-screen bg-muted/20">
