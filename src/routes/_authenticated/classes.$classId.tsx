@@ -1,28 +1,4 @@
-"""Usage: python3 fix_seating.py path/to/your-route-file.tsx
-All edits apply, or nothing is written. The original is kept as .bak."""
-import re, sys, shutil
 
-path = sys.argv[1]
-src = open(path, encoding="utf-8").read()
-missed = []
-
-def sub(old, new, count=1):
-    global src
-    pat = r"\s*".join(re.escape(t) for t in old.split())
-    found = len(re.findall(pat, src))
-    if found != count:
-        missed.append(f"expected {count}, found {found}: {old[:70]}")
-        return
-    src = re.sub(pat, lambda m: new, src)
-
-sub('import { useMemo, useState }', 'import { useEffect, useMemo, useState }')
-sub('?? classes[0];', ';')
-
-# Defaults nobody chose
-sub('useState("Discussed with Pupil")', 'useState("")')
-sub('useState<number | null>(0)', 'useState<number | null>(null)')
-sub('useState("Mr Paul Brown")', 'useState("")')
-sub('useState<string[]>(["Antisocial behaviour"])', 'useState<string[]>([])')
 sub('Mood: ${wellbeingMood ?? 0}', 'Mood: ${wellbeingMood ?? "Not recorded"}')
 
 # Reset drafts, and keep hooks above the early return
