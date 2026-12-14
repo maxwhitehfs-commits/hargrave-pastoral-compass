@@ -661,7 +661,7 @@ function ClassSeatingPlanPage() {
                       EAL
                     </span>
                   )}
-                  {showOnReport && p.statusFlags.includes("on_report") && (
+                  {showOnReport && p.statusFlags?.includes("on_report") && (
                     <span className="rounded bg-orange-600 text-white px-1 py-0.2 font-bold">
                       OR
                     </span>
