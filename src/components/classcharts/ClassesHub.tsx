@@ -51,34 +51,29 @@ function SubjectBadge({ subject, isForm }: { subject: string; isForm: boolean })
   if (s.includes("geo") || s.includes("hist") || s.includes("hum") || s.includes("ps")) {
     return (
       <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-[#ff4757] bg-rose-50 text-[#ff4757] shadow-xs">
-        <Briefcase className="h-8 w-8 stroke-[2.5]" />
+        <Briefcase className="h-8 w-8" />
       </div>
     );
   }
-  if (s.includes("sci") || s.includes("bio") || s.includes("chem") || s.includes("phys")) {
-    return (
-      <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-amber-500 bg-amber-50 text-amber-600 shadow-xs">
-        <span className="text-xl font-bold">⚗️ Sci</span>
-      </div>
-    );
-  }
-  if (s.includes("art")) {
-    return (
-      <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-purple-500 bg-purple-50 text-purple-600 shadow-xs">
-        <span className="text-xl font-bold">🎨 Art</span>
-      </div>
-    );
-  }
-  if (s.includes("pe") || s.includes("sport") || s.includes("gym")) {
+  if (s.includes("sci") || s.includes("bio") || s.includes("chem") || s.includes("phy")) {
     return (
       <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-emerald-500 bg-emerald-50 text-emerald-600 shadow-xs">
-        <span className="text-xl font-black">PE</span>
+        <span className="text-2xl">⚗️</span>
+      </div>
+    );
+  }
+  if (s.includes("art") || s.includes("mus") || s.includes("dra")) {
+    return (
+      <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-amber-500 bg-amber-50 text-amber-600 shadow-xs">
+        <span className="text-2xl">🎨</span>
       </div>
     );
   }
   return (
-    <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-cc-blue bg-cc-blue-soft/30 text-cc-blue shadow-xs">
-      <span className="text-base font-bold">{subject.slice(0, 4)}</span>
+    <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-primary/40 bg-primary/10 text-primary shadow-xs">
+      <span className="text-sm font-black uppercase">
+        {subject.slice(0, 4)}
+      </span>
     </div>
   );
 }
@@ -100,7 +95,7 @@ const WEEKDAYS = [
 ];
 
 export function ClassesHub() {
-    const [timetableSlots, setTimetableSlots] = useState(() => {
+  const [timetableSlots, setTimetableSlots] = useState(() => {
     try {
       const saved = localStorage.getItem("hargrave_timetable_slots");
       if (saved) return JSON.parse(saved);
@@ -117,45 +112,46 @@ export function ClassesHub() {
   const [dateModalOpen, setDateModalOpen] = useState(false);
   const [customDateInput, setCustomDateInput] = useState("20/2/2026");
   const [activeDateDisplay, setActiveDateDisplay] = useState("February 20 2026");
-  const [reportClassId, setReportClassId] = useState<string | null>(null);
+
   const [announcementsOpen, setAnnouncementsOpen] = useState(false);
   const [absenceOpen, setAbsenceOpen] = useState(false);
   const [onReportPupil, setOnReportPupil] = useState<Pupil | null>(null);
 
   const filtered = useMemo(() => {
     return classes.filter((c) => {
-      const matchSearch =
-        c.name.toLowerCase().includes(search.toLowerCase()) ||
-        c.code.toLowerCase().includes(search.toLowerCase()) ||
-        c.teacher.toLowerCase().includes(search.toLowerCase()) ||
-        c.subject.toLowerCase().includes(search.toLowerCase());
-      const matchYear = yearFilter === "all" || String(c.year) === yearFilter;
-      const matchKind =
-        kindFilter === "all" || (kindFilter === "form" ? c.isForm : !c.isForm);
-      return matchSearch && matchYear && matchKind;
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        if (!c.name.toLowerCase().includes(q) && !c.subject.toLowerCase().includes(q) && !c.room.toLowerCase().includes(q)) {
+          return false;
+        }
+      }
+      if (yearFilter !== "all" && String(c.year) !== yearFilter) return false;
+      if (kindFilter === "forms" && !c.isFormGroup) return false;
+      if (kindFilter === "subjects" && c.isFormGroup) return false;
+      return true;
     });
   }, [classes, search, yearFilter, kindFilter]);
 
-  const activeReportClass = reportClassId
-    ? classes.find((c) => c.id === reportClassId)
-    : null;
-
   return (
-    <main className="mx-auto max-w-7xl px-4 py-6 space-y-6">
-      <div className="bg-card rounded-lg border border-border p-5 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-6">
-        <div className="space-y-3">
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">
-            {activeDateDisplay}
-          </h2>
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <button
+    <main className="mx-auto max-w-7xl px-4 py-4 space-y-4">
+      {/* TIMETABLE HEADER SECTION */}
+      <div className="rounded-lg border border-border bg-card p-4 shadow-xs">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
               type="button"
               onClick={() => setDateModalOpen(true)}
-              className="flex items-center gap-1.5 rounded-md bg-[#ff8c00] hover:bg-[#e67e00] px-3 py-2 text-white font-bold text-xs shadow-xs transition-colors"
+              className="bg-[#ff8c00] hover:bg-[#e67e00] text-white font-bold text-xs h-9 px-3.5 shadow-xs"
             >
-              <Calendar className="h-4 w-4 stroke-[2.5]" />
-              <span>Date</span>
-            </button>
+              <Calendar className="h-4 w-4 mr-1" />
+              Date
+            </Button>
+            <span className="text-xl sm:text-2xl font-black text-foreground tracking-tight">
+              {activeDateDisplay}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {WEEKDAYS.map((w) => {
               const isActive = selectedDay === w.day;
               return (
@@ -181,10 +177,9 @@ export function ClassesHub() {
           </div>
         </div>
 
-        <div className="border-t lg:border-t-0 lg:border-l border-border pt-4 lg:pt-0 lg:pl-6 overflow-x-auto">
+        <div className="border-t lg:border-t-0 lg:border-l border-border pt-4 lg:pt-0 lg:pl-6 overflow-x-auto mt-4">
           <div className="flex items-center gap-6 min-w-max">
-            {timetableSlots.map((slot, idx) => (
-
+            {timetableSlots.map((slot: any, idx: number) => (
               <div key={idx} className="flex flex-col text-center">
                 <span className="text-[11px] font-semibold text-muted-foreground">
                   {slot.time}
@@ -195,10 +190,19 @@ export function ClassesHub() {
                 </span>
               </div>
             ))}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setEditTimetableOpen(true)}
+              className="text-xs font-bold text-muted-foreground hover:text-foreground h-8 px-2 self-center border border-dashed border-border"
+            >
+              ⚙️ Customise
+            </Button>
           </div>
         </div>
       </div>
 
+      {/* QUICK-ACTION BAR */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <div className="flex items-center gap-2">
           <Button
@@ -245,7 +249,7 @@ export function ClassesHub() {
           <select
             value={yearFilter}
             onChange={(e) => setYearFilter(e.target.value)}
-            className="h-8 rounded-md border border-input bg-background px-2 text-xs font-medium"
+            className="h-8 rounded-md border border-border bg-background px-2 text-xs font-semibold"
           >
             <option value="all">All Years</option>
             <option value="7">Year 7</option>
@@ -257,182 +261,234 @@ export function ClassesHub() {
           <select
             value={kindFilter}
             onChange={(e) => setKindFilter(e.target.value)}
-            className="h-8 rounded-md border border-input bg-background px-2 text-xs font-medium"
+            className="h-8 rounded-md border border-border bg-background px-2 text-xs font-semibold"
           >
             <option value="all">All Classes</option>
-            <option value="form">Form Groups</option>
-            <option value="subject">Subject Classes</option>
+            <option value="forms">Form Groups</option>
+            <option value="subjects">Subject Classes</option>
           </select>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-        <div className="bg-card rounded-lg border border-border shadow-xs overflow-hidden flex flex-col justify-between hover:shadow-md transition-shadow">
-          <div className="border-b border-border/60 px-4 py-2.5 bg-muted/20">
-            <span className="text-sm italic font-medium text-muted-foreground">
-              All pupils
-            </span>
-          </div>
-          <div className="p-6 flex flex-col items-center justify-center space-y-3">
-            <div className="w-16 h-16 rounded-full bg-muted/60 flex items-center justify-center text-muted-foreground">
-              <Users className="h-9 w-9 stroke-[1.8]" />
+      {/* CLASS CARDS GRID */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {/* ALL PUPILS SPECIAL CARD */}
+        <div className="flex flex-col justify-between rounded-lg border border-border bg-card p-4 shadow-xs">
+          <div className="flex items-start gap-4">
+            <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-emerald-500 bg-emerald-50 text-emerald-600 shadow-xs">
+              <Users className="h-8 w-8" />
             </div>
-            <div className="text-4xl font-extrabold text-foreground tracking-tight">
-              {pupils.length || 944}
+            <div>
+              <h3 className="text-xl font-bold italic text-foreground tracking-tight">
+                All pupils
+              </h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Pupils: {pupils.length}
+              </p>
             </div>
           </div>
-          <div className="p-4 pt-0 grid grid-cols-2 gap-2">
-            <Link
-              to="/pupils"
-              className="flex items-center justify-center rounded-md bg-[#28a745] hover:bg-[#218838] py-2 text-xs font-bold text-white shadow-xs transition-colors"
-            >
-              Display
-            </Link>
-            <Link
-              to="/analytics"
-              className="flex items-center justify-center rounded-md bg-[#007bff] hover:bg-[#0069d9] py-2 text-xs font-bold text-white shadow-xs transition-colors"
-            >
-              Reports
-            </Link>
+          <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3">
+            <div className="flex items-center gap-2">
+              <Link
+                to="/pupils"
+                className="inline-flex items-center rounded bg-[#28a745] hover:bg-[#218838] text-white px-3 py-1.5 text-xs font-bold shadow-2xs transition-colors"
+              >
+                Display
+              </Link>
+              <Link
+                to="/analytics"
+                className="inline-flex items-center rounded bg-[#007bff] hover:bg-[#0069d9] text-white px-3 py-1.5 text-xs font-bold shadow-2xs transition-colors"
+              >
+                Reports
+              </Link>
+            </div>
           </div>
         </div>
 
+        {/* REGULAR CLASS CARDS */}
         {filtered.map((cls) => (
           <div
             key={cls.id}
-            className="bg-card rounded-lg border border-border shadow-xs overflow-hidden flex flex-col justify-between hover:shadow-md transition-shadow"
+            className="flex flex-col justify-between rounded-lg border border-border bg-card p-4 shadow-xs hover:shadow-md transition-shadow"
           >
-            <div className="border-b border-border/60 px-4 py-2.5 bg-muted/20">
-              <span className="text-base font-bold text-foreground">{cls.code}</span>
-            </div>
-            <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
-              <div className="flex items-start justify-between">
-                <div className="text-xs text-muted-foreground space-y-0.5">
-                  <div>
-                    Pupils:{" "}
-                    <span className="font-semibold text-foreground">
-                      {cls.pupilCount}/0
-                    </span>
-                  </div>
-                  <div>
-                    Room: <span className="font-semibold text-foreground">{cls.room}</span>
-                  </div>
-                </div>
-                <SubjectBadge subject={cls.subject} isForm={cls.isForm} />
-              </div>
-              <div className="pt-2">
-                <span className="text-xs font-medium text-muted-foreground truncate block">
-                  {cls.name} · {cls.teacher}
-                </span>
+            <div className="flex items-start gap-4">
+              <SubjectBadge subject={cls.subject} isForm={cls.isFormGroup} />
+              <div className="min-w-0 flex-1">
+                <h3 className="text-lg font-bold text-foreground leading-tight truncate">
+                  {cls.name}
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Pupils: {cls.pupilIds.length}/0
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Room: {cls.room}
+                </p>
               </div>
             </div>
-            <div className="p-4 pt-0 space-y-2">
-              <div className="grid grid-cols-2 gap-2">
+
+            <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3">
+              <div className="flex items-center gap-2">
                 <Link
                   to="/classes/$classId"
                   params={{ classId: cls.id }}
-                  className="flex items-center justify-center rounded-md bg-[#28a745] hover:bg-[#218838] py-2 text-xs font-bold text-white shadow-xs transition-colors"
+                  className="inline-flex items-center rounded bg-[#28a745] hover:bg-[#218838] text-white px-4 py-1.5 text-xs font-bold shadow-2xs transition-colors"
                 >
                   Start
                 </Link>
-                <button
-                  type="button"
-                  onClick={() => setReportClassId(cls.id)}
-                  className="flex items-center justify-center rounded-md bg-[#007bff] hover:bg-[#0069d9] py-2 text-xs font-bold text-white shadow-xs transition-colors"
+                <Link
+                  to="/analytics"
+                  className="inline-flex items-center rounded bg-[#007bff] hover:bg-[#0069d9] text-white px-3 py-1.5 text-xs font-bold shadow-2xs transition-colors"
                 >
                   Reports
-                </button>
+                </Link>
               </div>
-              <div className="text-center">
-                <button
-                  type="button"
-                  onClick={() => toast(`Editing class ${cls.code} (${cls.room})`)}
-                  className="text-xs font-medium text-[#ff4757] hover:underline"
-                >
-                  Edit class
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => toast.info(`Managing ${cls.name} settings`)}
+                className="text-xs font-semibold text-rose-600 hover:text-rose-700"
+              >
+                Edit class
+              </button>
             </div>
           </div>
         ))}
       </div>
 
-      {/* Date Dialog */}
+      {/* TIMETABLE CUSTOMISATION DIALOG */}
+      <Dialog open={editTimetableOpen} onOpenChange={setEditTimetableOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold">Customise Your Timetable</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2 max-h-[60vh] overflow-y-auto">
+            {timetableSlots.map((slot: any, idx: number) => (
+              <div key={idx} className="flex items-center gap-2 p-2 border border-border rounded-lg bg-muted/20">
+                <div className="flex-1 space-y-1">
+                  <Input
+                    value={slot.time}
+                    placeholder="09:15 - 10:15"
+                    className="h-8 text-xs font-mono"
+                    onChange={(e) => {
+                      const updated = [...timetableSlots];
+                      updated[idx] = { ...updated[idx], time: e.target.value };
+                      setTimetableSlots(updated);
+                      localStorage.setItem("hargrave_timetable_slots", JSON.stringify(updated));
+                    }}
+                  />
+                  <div className="flex gap-2">
+                    <Input
+                      value={slot.code}
+                      placeholder="Class (e.g. 11C/Gg1)"
+                      className="h-8 text-xs font-bold flex-1"
+                      onChange={(e) => {
+                        const updated = [...timetableSlots];
+                        updated[idx] = { ...updated[idx], code: e.target.value };
+                        setTimetableSlots(updated);
+                        localStorage.setItem("hargrave_timetable_slots", JSON.stringify(updated));
+                      }}
+                    />
+                    <Input
+                      value={slot.room}
+                      placeholder="Room (e.g. H1)"
+                      className="h-8 text-xs w-24"
+                      onChange={(e) => {
+                        const updated = [...timetableSlots];
+                        updated[idx] = { ...updated[idx], room: e.target.value };
+                        setTimetableSlots(updated);
+                        localStorage.setItem("hargrave_timetable_slots", JSON.stringify(updated));
+                      }}
+                    />
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-rose-600 hover:text-rose-700 h-8 w-8 p-0"
+                  onClick={() => {
+                    const updated = timetableSlots.filter((_: any, i: number) => i !== idx);
+                    setTimetableSlots(updated);
+                    localStorage.setItem("hargrave_timetable_slots", JSON.stringify(updated));
+                  }}
+                >
+                  ✕
+                </Button>
+              </div>
+            ))}
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full text-xs font-bold"
+              onClick={() => {
+                const updated = [...timetableSlots, { time: "15:30 - 16:30", code: "Form 7A", room: "H1" }];
+                setTimetableSlots(updated);
+                localStorage.setItem("hargrave_timetable_slots", JSON.stringify(updated));
+              }}
+            >
+              + Add Timetable Period
+            </Button>
+          </div>
+          <div className="flex justify-end pt-2">
+            <Button size="sm" onClick={() => setEditTimetableOpen(false)} className="text-xs font-bold">
+              Done
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* CHOOSE A DATE DIALOG */}
       <Dialog open={dateModalOpen} onOpenChange={setDateModalOpen}>
-        <DialogContent className="max-w-md p-0 overflow-hidden border-none shadow-2xl">
-          <div className="bg-[#007bff] px-4 py-3 flex items-center justify-between text-white">
-            <h3 className="font-bold text-base tracking-tight">Choose a date</h3>
+        <DialogContent className="max-w-sm p-0 overflow-hidden">
+          <div className="bg-[#007bff] text-white px-4 py-3 flex items-center justify-between">
+            <span className="font-bold text-sm">Choose a date</span>
             <button
               type="button"
               onClick={() => setDateModalOpen(false)}
-              className="text-white/80 hover:text-white p-1 rounded"
+              className="rounded p-1 hover:bg-white/20"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
-          <div className="p-5 space-y-4 bg-background">
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-foreground">Choose a date:</label>
+
+          <div className="p-4 space-y-4">
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-foreground">Date:</label>
               <Input
                 value={customDateInput}
                 onChange={(e) => setCustomDateInput(e.target.value)}
-                placeholder="19/2/2026"
-                className="h-9 text-sm font-medium border-border"
+                className="h-8 text-xs"
               />
             </div>
-            <div className="rounded border border-border p-3 bg-card shadow-xs">
-              <div className="flex items-center justify-between border-b border-border pb-2 mb-2 text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => toast("Previous month")}
-                  className="p-1 hover:bg-muted rounded"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <div className="flex items-center gap-1.5 text-foreground">
-                  <Home className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span>February 2026</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => toast("Next month")}
-                  className="p-1 hover:bg-muted rounded"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
+
+            <div className="rounded border border-border p-2 space-y-2">
+              <div className="flex items-center justify-between text-xs font-bold px-1">
+                <span className="text-foreground">February 2026</span>
               </div>
-              <div className="grid grid-cols-7 text-center text-[10px] font-semibold text-muted-foreground mb-1">
-                <span>Sun</span>
-                <span>Mon</span>
-                <span>Tue</span>
-                <span>Wed</span>
-                <span>Thu</span>
-                <span>Fri</span>
-                <span>Sat</span>
+              <div className="grid grid-cols-7 text-center text-[11px] text-muted-foreground font-semibold">
+                <span>M</span>
+                <span>T</span>
+                <span>W</span>
+                <span>T</span>
+                <span>F</span>
+                <span>S</span>
+                <span>S</span>
               </div>
-              <div className="grid grid-cols-7 gap-1 text-center text-xs">
-                <span className="text-muted-foreground/30 py-1">26</span>
-                <span className="text-muted-foreground/30 py-1">27</span>
-                <span className="text-muted-foreground/30 py-1">28</span>
-                <span className="text-muted-foreground/30 py-1">29</span>
-                <span className="text-muted-foreground/30 py-1">30</span>
-                <span className="text-muted-foreground/30 py-1">31</span>
-                <span className="py-1 hover:bg-muted rounded">1</span>
-                {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map(
-                  (d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => {
-                        setCustomDateInput(`${d}/2/2026`);
-                        setSelectedDay(d);
-                      }}
-                      className="py-1 hover:bg-muted rounded transition-colors"
-                    >
-                      {d}
-                    </button>
-                  )
-                )}
+              <div className="grid grid-cols-7 text-center text-xs gap-1">
+                {[16, 17, 18, 19].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => {
+                      setCustomDateInput(`${d}/2/2026`);
+                      setSelectedDay(d);
+                    }}
+                    className="py-1 hover:bg-muted rounded transition-colors"
+                  >
+                    {d}
+                  </button>
+                ))}
                 <button
                   type="button"
                   onClick={() => {
