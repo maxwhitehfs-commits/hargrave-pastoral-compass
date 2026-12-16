@@ -48,6 +48,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { getPairInfluence } from "@/data/schoolGenerator";
+import type { DeskSlot } from "@/types/classcharts";
 import {
   applyRoomPreset,
   optimiseSeatingForBehaviour,
@@ -128,7 +129,9 @@ function ClassSeatingPlanPage() {
   }
 
   const seatedPupilIds = new Set(
-    slots.map((s) => s.pupilId).filter((id): id is string => Boolean(id))
+    slots
+      .filter((s): s is { kind: "pupil"; pupilId: string } => s.kind === "pupil")
+      .map((s) => s.pupilId)
   );
   const unseatedPupils = cls.pupilIds
     .filter((id) => !seatedPupilIds.has(id))
@@ -161,13 +164,13 @@ function ClassSeatingPlanPage() {
   };
 
   const handleApplyPreset = (preset: "rows" | "pairs" | "groups" | "horseshoe") => {
-    const updated = applyRoomPreset(slots, preset);
+    const updated = applyRoomPreset(cls.pupilIds, cls.rows, cls.cols, preset);
     setSeatingGrid(cls.id, updated);
     toast.success(`Applied ${preset} room layout`);
   };
 
   const handleUnseatAll = () => {
-    const cleared = slots.map((s) => ({ ...s, pupilId: null }));
+    const cleared: DeskSlot[] = slots.map((s) => (s.kind === "aisle" ? { kind: "aisle" } : { kind: "empty" }));
     setSeatingGrid(cls.id, cleared);
     setSelectedDeskIndices(new Set());
     setSwapFirstIndex(null);
@@ -195,9 +198,8 @@ function ClassSeatingPlanPage() {
       const slotA = updated[swapFirstIndex];
       const slotB = updated[index];
       if (slotA && slotB) {
-        const temp = slotA.pupilId;
-        slotA.pupilId = slotB.pupilId;
-        slotB.pupilId = temp;
+        updated[swapFirstIndex] = slotB;
+        updated[index] = slotA;
         setSeatingGrid(cls.id, updated);
         toast.success("Pupils swapped desks");
       }
@@ -205,7 +207,7 @@ function ClassSeatingPlanPage() {
       return;
     }
 
-    if (slot.pupilId) {
+    if (slot.kind === "pupil") {
       setQuickPupilId(slot.pupilId);
       setSidebarTab("positive");
     }
@@ -219,13 +221,15 @@ function ClassSeatingPlanPage() {
     awardBehaviour({
       pupilIds: [quickPupil.id],
       behaviourId: beh.id,
-      note: incidentNote.trim() ? incidentNote.trim() : undefined,
+      classId: cls.id,
+      ...(incidentNote.trim() ? { comment: incidentNote.trim() } : {}),
     });
 
     if (incidentNote.trim()) {
       addNote(
         quickPupil.id,
-        `[Incident Outcome: ${incidentOutcome}] ${incidentNote.trim()}`
+        `[Incident Outcome: ${incidentOutcome}] ${incidentNote.trim()}`,
+        "Pastoral"
       );
     }
 
@@ -237,7 +241,8 @@ function ClassSeatingPlanPage() {
     if (!quickPupil) return;
     addNote(
       quickPupil.id,
-      `[Wellbeing Check-in] Mood: ${wellbeingMood ?? 0}. Note: ${incidentNote || "Routine pastoral tracker update."}`
+      `[Wellbeing Check-in] Mood: ${wellbeingMood ?? 0}. Note: ${incidentNote || "Routine pastoral tracker update."}`,
+      "Pastoral"
     );
     toast.success(`Saved wellbeing check for ${quickPupil.firstName}`);
     setIncidentNote("");
@@ -249,7 +254,8 @@ function ClassSeatingPlanPage() {
       quickPupil.id,
       `[SAFEGUARDING CONCERN] Staff: ${safeguardingStaff || "Class Teacher"} | Concerns: ${
         safeguardingConcern.join(", ") || "General Concern"
-      } | Details: ${safeguardingReason}`
+      } | Details: ${safeguardingReason}`,
+      "Safeguarding"
     );
     toast.error(`Safeguarding incident logged for ${quickPupil.firstName}`);
     setSafeguardingReason("");
@@ -262,7 +268,8 @@ function ClassSeatingPlanPage() {
       quickPupil.id,
       `[On-Report Sign-off] ${reportPeriod}: ${
         reportStatus === "met" ? "Target Met" : reportStatus === "partially_met" ? "Partially Met" : "Target Not Met"
-      }. Comment: ${reportComment || "Completed in class."}`
+      }. Comment: ${reportComment || "Completed in class."}`,
+      "Academic"
     );
     toast.success(`Signed off ${reportPeriod} for ${quickPupil.firstName}`);
     setReportComment("");
@@ -275,63 +282,74 @@ function ClassSeatingPlanPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link to="/classes" className="flex items-center gap-2 group">
-              <ClassChartsEmblem className="h-8 w-8 transition-transform group-hover:scale-105" />
+              <ClassChartsEmblem size={32} />
             </Link>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold text-foreground leading-tight">{cls.name}</h1>
-                <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
-                  Room {cls.room}
+                <h1 className="text-base font-bold text-foreground">{cls.name}</h1>
+                <span className="rounded bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+                  Room: {cls.room}
                 </span>
-                <span className="rounded bg-cc-blue-soft/50 text-cc-blue px-1.5 py-0.5 text-[11px] font-bold">
-                  {cls.subject}
+                <span className="rounded bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+                  Year {cls.year}
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                {seatedPupilIds.size}/{cls.pupilIds.length} seated · {unseatedPupils.length} unseated
+                Teacher: <span className="font-medium text-foreground">{cls.teacher}</span> ·{" "}
+                {cls.pupilIds.length} enrolled ({seatedPupilIds.size} seated)
               </p>
             </div>
           </div>
 
-          {/* Controls */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handlePickRandom}
-              className="inline-flex items-center gap-1 rounded border border-border bg-background px-2.5 py-1.5 text-xs font-semibold hover:bg-muted"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-2xs hover:bg-muted"
             >
-              <Shuffle className="h-3.5 w-3.5 text-amber-500" />
+              <Shuffle className="h-3.5 w-3.5 text-cc-blue" />
               Random
             </button>
 
             <button
               type="button"
-              onClick={() => setMultiSelectMode(!multiSelectMode)}
-              className={`inline-flex items-center gap-1 rounded border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              onClick={() => {
+                setMultiSelectMode(!multiSelectMode);
+                setSelectedDeskIndices(new Set());
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-2xs transition-colors ${
                 multiSelectMode
                   ? "border-red-600 bg-red-600 text-white"
-                  : "border-border bg-background hover:bg-muted"
+                  : "border-border bg-card text-foreground hover:bg-muted"
               }`}
             >
               <Users className="h-3.5 w-3.5" />
-              {multiSelectMode ? "Exit Multi" : "Award Multiple"}
+              Award Multiple
             </button>
 
             <button
               type="button"
               onClick={() => setUnseatedDrawerOpen(true)}
-              className="inline-flex items-center gap-1 rounded border border-border bg-background px-2.5 py-1.5 text-xs font-semibold hover:bg-muted"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-2xs hover:bg-muted relative"
             >
-              <Users className="h-3.5 w-3.5 text-cc-blue" />
-              Unseated ({unseatedPupils.length})
+              <Users className="h-3.5 w-3.5 text-amber-600" />
+              Unseated
+              {unseatedPupils.length > 0 && (
+                <span className="ml-1 rounded-full bg-amber-500 px-1.5 py-0.2 text-[10px] font-bold text-white">
+                  {unseatedPupils.length}
+                </span>
+              )}
             </button>
 
             <button
               type="button"
-              onClick={() => setDetentionDialogOpen(true)}
-              className="inline-flex items-center gap-1 rounded border border-border bg-background px-2.5 py-1.5 text-xs font-semibold hover:bg-muted text-rose-600 hover:text-rose-700"
+              onClick={() => {
+                setModalPupilIds(Array.from(seatedPupilIds));
+                setDetentionDialogOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-2xs hover:bg-muted"
             >
-              <Gavel className="h-3.5 w-3.5" />
+              <Gavel className="h-3.5 w-3.5 text-rose-600" />
               Detention
             </button>
 
@@ -339,25 +357,25 @@ function ClassSeatingPlanPage() {
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1 rounded border border-border bg-background px-2.5 py-1.5 text-xs font-semibold hover:bg-muted"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-2xs hover:bg-muted"
                 >
-                  <RotateCw className="h-3.5 w-3.5 text-muted-foreground" />
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
                   Layout
-                  <ChevronDown className="h-3 w-3" />
+                  <ChevronDown className="h-3 w-3 opacity-60" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48 bg-card border border-border">
+              <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={() => handleApplyPreset("rows")}>
-                  Rows Preset
+                  Traditional Rows
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleApplyPreset("pairs")}>
-                  Pairs Preset
+                  Pair Desks
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleApplyPreset("groups")}>
-                  Pods / Groups
+                  Group Pods
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleApplyPreset("horseshoe")}>
-                  Horseshoe Preset
+                  Horseshoe
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -365,118 +383,120 @@ function ClassSeatingPlanPage() {
             <button
               type="button"
               onClick={() => setEndClassReportOpen(true)}
-              className="inline-flex items-center gap-1 rounded bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700"
             >
-              <BarChart2 className="h-3.5 w-3.5" />
+              <ClipboardList className="h-3.5 w-3.5" />
               End Class
             </button>
           </div>
         </div>
 
-        {/* Filter / Overlays Bar */}
+        {/* SUB-TOOLBAR: BADGES & DESK CONTROLS */}
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs">
-          <div className="flex flex-wrap items-center gap-3 text-muted-foreground">
-            <span className="font-semibold text-foreground">Badges:</span>
-            <label className="flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showScores}
-                onChange={(e) => setShowScores(e.target.checked)}
-                className="rounded border-border"
-              />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide mr-1">
+              Badges:
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowPhotos(!showPhotos)}
+              className={`rounded px-2 py-0.5 text-[11px] font-semibold border ${
+                showPhotos ? "bg-primary/10 border-primary text-primary" : "border-border text-muted-foreground"
+              }`}
+            >
+              Photos
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowScores(!showScores)}
+              className={`rounded px-2 py-0.5 text-[11px] font-semibold border ${
+                showScores ? "bg-primary/10 border-primary text-primary" : "border-border text-muted-foreground"
+              }`}
+            >
               Scores
-            </label>
-            <label className="flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showSEN}
-                onChange={(e) => setShowSEN(e.target.checked)}
-                className="rounded border-border"
-              />
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSEN(!showSEN)}
+              className={`rounded px-2 py-0.5 text-[11px] font-semibold border ${
+                showSEN ? "bg-amber-500/10 border-amber-500 text-amber-700 dark:text-amber-400" : "border-border text-muted-foreground"
+              }`}
+            >
               SEN
-            </label>
-            <label className="flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showFSM}
-                onChange={(e) => setShowFSM(e.target.checked)}
-                className="rounded border-border"
-              />
-              FSM / PP
-            </label>
-            <label className="flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showEAL}
-                onChange={(e) => setShowEAL(e.target.checked)}
-                className="rounded border-border"
-              />
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowFSM(!showFSM)}
+              className={`rounded px-2 py-0.5 text-[11px] font-semibold border ${
+                showFSM ? "bg-cc-blue/10 border-cc-blue text-cc-blue" : "border-border text-muted-foreground"
+              }`}
+            >
+              Pupil Premium
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowEAL(!showEAL)}
+              className={`rounded px-2 py-0.5 text-[11px] font-semibold border ${
+                showEAL ? "bg-purple-500/10 border-purple-500 text-purple-700 dark:text-purple-400" : "border-border text-muted-foreground"
+              }`}
+            >
               EAL
-            </label>
-            <label className="flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showOnReport}
-                onChange={(e) => setShowOnReport(e.target.checked)}
-                className="rounded border-border"
-              />
-              On Report
-            </label>
-            <label className="flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showTarget}
-                onChange={(e) => setShowTarget(e.target.checked)}
-                className="rounded border-border"
-              />
-              Target
-            </label>
-            <label className="flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={influencesOn}
-                onChange={(e) => setInfluencesOn(e.target.checked)}
-                className="rounded border-border"
-              />
-              Influences
-            </label>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowOnReport(!showOnReport)}
+              className={`rounded px-2 py-0.5 text-[11px] font-semibold border ${
+                showOnReport ? "bg-orange-500/10 border-orange-500 text-orange-700 dark:text-orange-400" : "border-border text-muted-foreground"
+              }`}
+            >
+              On-Report
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowTarget(!showTarget)}
+              className={`rounded px-2 py-0.5 text-[11px] font-semibold border ${
+                showTarget ? "bg-primary/10 border-primary text-primary" : "border-border text-muted-foreground"
+              }`}
+            >
+              Target Grades
+            </button>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setRearrangeOpen(true)}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+              className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-muted"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <RotateCw className="h-3 w-3" />
               Rearrange
             </button>
             <button
               type="button"
               onClick={() => setPupilDataOpen(true)}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+              className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-muted"
             >
-              <Users className="h-3.5 w-3.5" />
+              <BarChart2 className="h-3 w-3" />
               Pupil Data
             </button>
             <button
               type="button"
               onClick={handleUnseatAll}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700"
+              className="inline-flex items-center gap-1 rounded border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 px-2 py-1 text-[11px] font-bold hover:bg-rose-100 dark:hover:bg-rose-900/60"
             >
-              <XCircle className="h-3.5 w-3.5" />
+              <XCircle className="h-3 w-3" />
               Unseat all
             </button>
           </div>
         </div>
       </header>
 
-      {/* FLOATING ACTION BAR FOR MULTI-SELECT */}
+      {/* MULTI-SELECT FLOATING BAR */}
       {multiSelectMode && (
-        <div className="sticky top-24 z-30 mx-auto -mb-10 w-full max-w-xl px-4">
-          <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-red-600 bg-card p-2.5 shadow-2xl">
-            <span className="text-xs font-bold text-red-600">
-              {selectedDeskIndices.size} selected
+        <div className="sticky top-[86px] z-20 bg-red-600 text-white px-4 py-2 shadow-md">
+          <div className="mx-auto max-w-7xl flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold">
+              Award Multiple Pupils: {selectedDeskIndices.size} selected
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -484,7 +504,7 @@ function ClassSeatingPlanPage() {
                 onClick={() => {
                   const all = new Set<number>();
                   slots.forEach((s, idx) => {
-                    if (s.pupilId) all.add(idx);
+                    if (s.kind === "pupil") all.add(idx);
                   });
                   setSelectedDeskIndices(all);
                 }}
@@ -504,7 +524,10 @@ function ClassSeatingPlanPage() {
                 disabled={selectedDeskIndices.size === 0}
                 onClick={() => {
                   const ids = Array.from(selectedDeskIndices)
-                    .map((idx) => slots[idx]?.pupilId)
+                    .map((idx) => {
+                      const s = slots[idx];
+                      return s && s.kind === "pupil" ? s.pupilId : null;
+                    })
                     .filter((id): id is string => Boolean(id));
                   setModalPupilIds(ids);
                   setAwardModalOpen(true);
@@ -533,14 +556,14 @@ function ClassSeatingPlanPage() {
           }}
         >
           {slots.map((slot, index) => {
-            const p = slot.pupilId ? pupilById.get(slot.pupilId) : null;
+            const p = slot.kind === "pupil" ? pupilById.get(slot.pupilId) ?? null : null;
             const isMultiSelected = selectedDeskIndices.has(index);
             const isRandomHighlighted = p && randomHighlightedPupilId === p.id;
             const isSwapSource = swapFirstIndex === index;
 
             return (
               <div
-                key={slot.id}
+                key={index}
                 onClick={() => handleDeskClick(index)}
                 className={`relative flex flex-col justify-between rounded-lg border p-2 transition-all cursor-pointer select-none min-h-[96px] ${
                   isMultiSelected
@@ -559,12 +582,7 @@ function ClassSeatingPlanPage() {
                     <div className="flex items-start justify-between gap-1.5">
                       <div className="flex items-center gap-1.5 min-w-0">
                         {showPhotos && (
-                          <PupilAvatar
-                            firstName={p.firstName}
-                            lastName={p.lastName}
-                            avatarUrl={p.avatarUrl}
-                            className="h-8 w-8 shrink-0 text-[11px]"
-                          />
+                          <PupilAvatar pupil={p} size="sm" />
                         )}
                         <div className="min-w-0">
                           <div className="text-xs font-bold text-foreground truncate">
@@ -578,8 +596,8 @@ function ClassSeatingPlanPage() {
 
                       {showScores && (
                         <div className="flex flex-col items-end shrink-0 text-[10px] font-extrabold leading-tight">
-                          <span className="text-emerald-600">+{p.positiveScore}</span>
-                          <span className="text-rose-600">-{p.negativeScore}</span>
+                          <span className="text-emerald-600">+{p.positivePoints}</span>
+                          <span className="text-rose-600">-{p.negativePoints}</span>
                         </div>
                       )}
                     </div>
@@ -600,7 +618,7 @@ function ClassSeatingPlanPage() {
                           EAL
                         </span>
                       )}
-                      {showOnReport && p.statusFlags?.includes("on_report") && (
+                      {showOnReport && (p as { statusFlags?: string[] }).statusFlags?.includes("on_report") && (
                         <span className="rounded bg-orange-600 text-white px-1 py-0.2 font-bold">
                           OR
                         </span>
@@ -647,12 +665,7 @@ function ClassSeatingPlanPage() {
                 className="flex items-center justify-between gap-2 p-2 rounded-lg border border-border bg-muted/20 hover:bg-muted/40 transition-colors"
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <PupilAvatar
-                    firstName={pupil.firstName}
-                    lastName={pupil.lastName}
-                    avatarUrl={pupil.avatarUrl}
-                    className="h-8 w-8 shrink-0 text-xs"
-                  />
+                  <PupilAvatar pupil={pupil} size="sm" />
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-foreground truncate">
                       {pupil.firstName} {pupil.lastName}
@@ -664,13 +677,13 @@ function ClassSeatingPlanPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    const firstEmpty = slots.findIndex((s) => !s.pupilId);
+                    const firstEmpty = slots.findIndex((s) => s.kind === "empty");
                     if (firstEmpty === -1) {
                       toast.error("No empty desks available in this room");
                       return;
                     }
                     const updated = [...slots];
-                    updated[firstEmpty] = { ...updated[firstEmpty]!, pupilId: pupil.id };
+                    updated[firstEmpty] = { kind: "pupil", pupilId: pupil.id };
                     setSeatingGrid(cls.id, updated);
                     toast.success(`Seated ${pupil.firstName} at desk ${firstEmpty + 1}`);
                   }}
@@ -689,11 +702,11 @@ function ClassSeatingPlanPage() {
                 let emptyIndex = 0;
                 const updated = [...slots];
                 unseatedPupils.forEach((p) => {
-                  while (emptyIndex < updated.length && updated[emptyIndex]?.pupilId) {
+                  while (emptyIndex < updated.length && updated[emptyIndex]?.kind !== "empty") {
                     emptyIndex++;
                   }
                   if (emptyIndex < updated.length) {
-                    updated[emptyIndex] = { ...updated[emptyIndex]!, pupilId: p.id };
+                    updated[emptyIndex] = { kind: "pupil", pupilId: p.id };
                     emptyIndex++;
                   }
                 });
@@ -725,12 +738,7 @@ function ClassSeatingPlanPage() {
 
           <div className="p-4 bg-muted/20 border-b border-border flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <PupilAvatar
-                firstName={quickPupil.firstName}
-                lastName={quickPupil.lastName}
-                avatarUrl={quickPupil.avatarUrl}
-                className="h-12 w-12 text-base ring-2 ring-border"
-              />
+              <PupilAvatar pupil={quickPupil} size="md" />
               <div>
                 <div className="font-bold text-base text-foreground">
                   {quickPupil.firstName} {quickPupil.lastName}
@@ -741,7 +749,7 @@ function ClassSeatingPlanPage() {
                   <span>Form {quickPupil.form}</span>
                   {quickPupil.sen && <span className="font-semibold text-amber-600">SEN</span>}
                   {quickPupil.fsm && <span className="font-semibold text-cc-blue">PP</span>}
-                  {quickPupil.statusFlags?.includes("on_report") && (
+                  {(quickPupil as { statusFlags?: string[] }).statusFlags?.includes("on_report") && (
                     <span className="font-bold text-orange-600">ON REPORT</span>
                   )}
                 </div>
@@ -750,10 +758,10 @@ function ClassSeatingPlanPage() {
 
             <div className="flex items-center gap-1.5">
               <span className="rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-extrabold text-xs px-2 py-0.5">
-                +{quickPupil.positiveScore}
+                +{quickPupil.positivePoints}
               </span>
               <span className="rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 font-extrabold text-xs px-2 py-0.5">
-                -{quickPupil.negativeScore}
+                -{quickPupil.negativePoints}
               </span>
             </div>
           </div>
@@ -957,8 +965,7 @@ function ClassSeatingPlanPage() {
       <DetentionDialog
         open={detentionDialogOpen}
         onOpenChange={setDetentionDialogOpen}
-        defaultPupilIds={modalPupilIds.length > 0 ? modalPupilIds : quickPupil ? [quickPupil.id] : []}
-        classId={cls.id}
+        pupilIds={modalPupilIds.length > 0 ? modalPupilIds : quickPupil ? [quickPupil.id] : []}
       />
 
       <EndClassReportDialog
