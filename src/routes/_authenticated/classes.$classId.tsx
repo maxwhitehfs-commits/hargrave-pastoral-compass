@@ -5,22 +5,29 @@ import {
   ArrowLeft,
   Award,
   BarChart2,
+  Briefcase,
   Calendar,
   Check,
   ChevronDown,
   ClipboardList,
   Eye,
   EyeOff,
+  FileText,
   Gavel,
   Grid,
+  HelpCircle,
   LayoutGrid,
+  MessageSquare,
+  Pin,
   Printer,
   RotateCw,
   Share2,
+  ShieldAlert,
   Shuffle,
   Smile,
   Frown,
   Meh,
+  Star,
   Trash2,
   User,
   Users,
@@ -69,6 +76,7 @@ function ClassSeatingPlanPage() {
     rooms,
     notes,
     addPupilNote,
+    staffName,
   } = useClassCharts();
 
   const cls = classes.find((c) => c.id === classId) ?? classes[0];
@@ -129,7 +137,11 @@ function ClassSeatingPlanPage() {
   const [incidentDateTime, setIncidentDateTime] = useState(() => new Date().toISOString().slice(0, 16));
 
   const [selectedPupilForDrawer, setSelectedPupilForDrawer] = useState<Pupil | null>(null);
-  const [drawerTab, setDrawerTab] = useState<"positive" | "negative" | "other" | "safeguarding" | "onreport" | "history">("positive");
+  const [drawerTab, setDrawerTab] = useState<"positive" | "negative" | "sen" | "safeguarding" | "notes" | "qa">("positive");
+  const [isPinned, setIsPinned] = useState(false);
+  const [newNoteContent, setNewNoteContent] = useState("");
+  const [safeguardLevel, setSafeguardLevel] = useState("Medium");
+  const [safeguardNote, setSafeguardNote] = useState("");
 
   const [rearrangeOpen, setRearrangeOpen] = useState(false);
   const [rearrangeDropdownOpen, setRearrangeDropdownOpen] = useState(false);
@@ -226,7 +238,7 @@ function ClassSeatingPlanPage() {
     setIncidentDetailsOpen(true);
   };
 
-  const handleQuickAward = (pupil: Pupil, behaviour: BehaviourType) => {
+  const handleDirectAward = (pupil: Pupil, behaviour: BehaviourType) => {
     recordBehaviourEvent({
       pupilId: pupil.id,
       behaviourTypeId: behaviour.id,
@@ -538,7 +550,7 @@ function ClassSeatingPlanPage() {
         </div>
       </div>
 
-      {/* MAIN SEATING GRID */}
+      {/* MAIN SEATING GRID (NO POSITIVE/NEGATIVE POINT CIRCLES ON DESKS) */}
       <main className="flex-1 overflow-auto p-4">
         <div className="mx-auto max-w-7xl grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-3">
           {slots.map((slot, index) => {
@@ -547,7 +559,7 @@ function ClassSeatingPlanPage() {
                 <div
                   key={index}
                   onClick={() => handleDeskClick(index)}
-                  className={`min-h-[110px] rounded border border-dashed flex items-center justify-center ${
+                  className={`min-h-[105px] rounded border border-dashed flex items-center justify-center ${
                     editLayoutMode
                       ? "border-blue-400 bg-blue-50/20 hover:bg-blue-100/40 cursor-pointer"
                       : "border-transparent bg-transparent"
@@ -563,7 +575,7 @@ function ClassSeatingPlanPage() {
                 <div
                   key={index}
                   onClick={() => handleDeskClick(index)}
-                  className={`min-h-[110px] rounded-md border-2 border-dashed flex flex-col items-center justify-center p-2 text-center transition-colors ${
+                  className={`min-h-[105px] rounded-md border-2 border-dashed flex flex-col items-center justify-center p-2 text-center transition-colors ${
                     editLayoutMode
                       ? "border-blue-400 bg-blue-50/30 hover:bg-blue-100/50 cursor-pointer"
                       : "border-gray-300 bg-white/50 hover:bg-white cursor-pointer"
@@ -585,7 +597,7 @@ function ClassSeatingPlanPage() {
               <div
                 key={index}
                 onClick={() => handleDeskClick(index)}
-                className={`relative min-h-[110px] rounded-md border p-2 shadow-2xs transition-all flex flex-col justify-between cursor-pointer select-none bg-white hover:shadow-sm ${
+                className={`relative min-h-[105px] rounded-md border p-2 shadow-2xs transition-all flex flex-col justify-between cursor-pointer select-none bg-white hover:shadow-sm ${
                   isSelected
                     ? "border-red-600 ring-2 ring-red-600 bg-red-50/10"
                     : isRandomPick
@@ -595,19 +607,9 @@ function ClassSeatingPlanPage() {
                     : "border-gray-300 hover:border-gray-400"
                 }`}
               >
-                {/* Top row: Avatar + Dual Green & Red Point Circles */}
-                <div className="flex items-start justify-between gap-1">
+                {/* Top: Avatar only (positive and negative circles removed from desks as requested) */}
+                <div className="flex items-start justify-between">
                   <PupilAvatar pupil={p} size="sm" />
-                  <div className="flex items-center gap-1">
-                    {/* Positive green circle */}
-                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#4caf50] text-[10px] font-extrabold text-white shadow-2xs">
-                      {p.positiveScore ?? Math.max(0, p.behaviourScore)}
-                    </span>
-                    {/* Negative red circle */}
-                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#f44336] text-[10px] font-extrabold text-white shadow-2xs">
-                      {p.negativeScore ?? (p.behaviourScore < 0 ? p.behaviourScore : 0)}
-                    </span>
-                  </div>
                 </div>
 
                 {/* Middle: Stacked First & Last Name */}
@@ -822,136 +824,427 @@ function ClassSeatingPlanPage() {
         </div>
       )}
 
-      {/* SINGLE PUPIL SIDEBAR DRAWER */}
+      {/* AUTHENTIC CLASSCHARTS PUPIL MODAL / SIDEBAR (MATCHES IMAGE-6.PNG) */}
       {selectedPupilForDrawer && !incidentDetailsOpen && (
-        <div className="fixed top-12 right-0 bottom-0 z-40 w-full sm:w-96 bg-white border-l border-gray-300 shadow-2xl flex flex-col animate-in slide-in-from-right duration-150">
-          <div className="p-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <PupilAvatar pupil={selectedPupilForDrawer} size="md" />
-              <div>
-                <h3 className="font-extrabold text-sm text-gray-900 leading-tight">
-                  {selectedPupilForDrawer.firstName} {selectedPupilForDrawer.lastName}
-                </h3>
-                <p className="text-[11px] text-gray-500">
-                  {selectedPupilForDrawer.formGroup} · Total Points: {selectedPupilForDrawer.behaviourScore}
-                </p>
-              </div>
-            </div>
+        <div className="fixed inset-y-0 right-0 z-50 w-full sm:w-[500px] bg-white border-l border-gray-300 shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
+          {/* 1. Solid Blue Header with Close Button */}
+          <div className="bg-[#1e88e5] px-4 py-2.5 flex items-center justify-end">
             <button
               type="button"
               onClick={() => setSelectedPupilForDrawer(null)}
-              className="p-1 rounded text-gray-400 hover:text-gray-700"
+              className="text-white hover:text-gray-200 transition-colors"
+              aria-label="Close"
             >
-              <X className="h-4 w-4" />
+              <X className="h-5 w-5" />
             </button>
           </div>
 
-          <div className="border-b border-gray-200 bg-white flex text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => setDrawerTab("positive")}
-              className={`flex-1 py-2 text-center border-b-2 ${
-                drawerTab === "positive" ? "border-emerald-600 text-emerald-700 bg-emerald-50/40" : "border-transparent text-gray-500 hover:text-gray-900"
-              }`}
-            >
-              Positive
-            </button>
-            <button
-              type="button"
-              onClick={() => setDrawerTab("negative")}
-              className={`flex-1 py-2 text-center border-b-2 ${
-                drawerTab === "negative" ? "border-rose-600 text-rose-700 bg-rose-50/40" : "border-transparent text-gray-500 hover:text-gray-900"
-              }`}
-            >
-              Negative
-            </button>
-            <button
-              type="button"
-              onClick={() => setDrawerTab("history")}
-              className={`flex-1 py-2 text-center border-b-2 ${
-                drawerTab === "history" ? "border-blue-600 text-blue-700 bg-blue-50/40" : "border-transparent text-gray-500 hover:text-gray-900"
-              }`}
-            >
-              History
-            </button>
+          {/* 2. Pupil Profile Row: Avatar, Points Badges, Name with Line, Pinned & Group Icons */}
+          <div className="p-4 bg-white flex items-center justify-between gap-3 border-b border-gray-100">
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              <PupilAvatar pupil={selectedPupilForDrawer} size="md" />
+
+              {/* Stacked Green and Red Points Circles (From Image) */}
+              <div className="flex flex-col gap-1 shrink-0">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#2e7d32] text-[10px] font-extrabold text-white shadow-2xs">
+                  {selectedPupilForDrawer.positiveScore ?? Math.max(0, selectedPupilForDrawer.behaviourScore)}
+                </span>
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#e91e63] text-[10px] font-extrabold text-white shadow-2xs">
+                  {selectedPupilForDrawer.negativeScore ?? (selectedPupilForDrawer.behaviourScore < 0 ? selectedPupilForDrawer.behaviourScore : 0)}
+                </span>
+              </div>
+
+              {/* Pupil Name with Horizontal Line */}
+              <div className="flex-1 flex items-center gap-2 min-w-0">
+                <span className="text-base font-semibold text-gray-800 truncate">
+                  {selectedPupilForDrawer.firstName} {selectedPupilForDrawer.lastName}
+                </span>
+                <div className="flex-1 h-px bg-gray-200 min-w-4" />
+              </div>
+            </div>
+
+            {/* Far Right Action Icons: Pinned and Group */}
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPinned(!isPinned);
+                  toast.success(isPinned ? "Unpinned pupil" : "Pupil pinned to quick awards");
+                }}
+                className="flex flex-col items-center text-[#2e7d32] hover:opacity-80 transition-opacity"
+              >
+                <div className="relative">
+                  <User className="h-6 w-6" />
+                  <Pin className="h-3 w-3 absolute -top-1 -right-1 text-amber-500 fill-amber-500" />
+                </div>
+                <span className="text-[9px] font-bold mt-0.5">Pinned</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMultiSelectMode(true);
+                  setSelectedPupilForDrawer(null);
+                  toast.info("Switched to group award mode");
+                }}
+                className="flex flex-col items-center text-[#2e7d32] hover:opacity-80 transition-opacity"
+              >
+                <Users className="h-6 w-6" />
+              </button>
+            </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4">
-            {drawerTab === "positive" && (
-              <div className="grid grid-cols-2 gap-2">
-                {positiveBehaviours.map((b) => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    onClick={() => {
-                      setSinglePupilForIncident(selectedPupilForDrawer);
-                      handleSelectBehaviourForIncident(b);
-                    }}
-                    className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/50 hover:bg-emerald-100/70 p-2.5 text-left"
-                  >
-                    <BehaviourIcon name={b.icon} className="h-4 w-4 text-emerald-700 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-gray-900 truncate">{b.name}</p>
-                      <p className="text-[10px] text-emerald-700 font-extrabold">+{b.points}</p>
-                    </div>
-                  </button>
-                ))}
+          {/* 3. Behaviour Policy Tabs: Positive, Negative, SEN, Safeguarding, Notes, Q+A */}
+          <div className="px-4 pt-2 border-b border-gray-200 bg-white flex items-center justify-between gap-1 overflow-x-auto text-xs">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setDrawerTab("positive")}
+                className={`px-4 py-2 font-bold rounded-t transition-colors ${
+                  drawerTab === "positive"
+                    ? "bg-[#2e7d32] text-white shadow-2xs"
+                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                }`}
+              >
+                Positive
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDrawerTab("negative")}
+                className={`px-4 py-2 font-bold rounded-t transition-colors ${
+                  drawerTab === "negative"
+                    ? "bg-[#e91e63] text-white shadow-2xs"
+                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                }`}
+              >
+                Negative
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => setDrawerTab("sen")}
+                className={`px-2.5 py-1 rounded border text-xs font-semibold transition-colors ${
+                  drawerTab === "sen"
+                    ? "bg-orange-50 border-orange-400 text-[#e65100]"
+                    : "border-gray-200 text-[#e65100] hover:bg-orange-50/50"
+                }`}
+              >
+                SEN
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDrawerTab("safeguarding")}
+                className={`px-2.5 py-1 rounded border text-xs font-semibold transition-colors ${
+                  drawerTab === "safeguarding"
+                    ? "bg-orange-50 border-orange-400 text-[#e65100]"
+                    : "border-gray-200 text-[#e65100] hover:bg-orange-50/50"
+                }`}
+              >
+                Safeguarding
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDrawerTab("notes")}
+                className={`px-2.5 py-1 rounded border text-xs font-semibold transition-colors ${
+                  drawerTab === "notes"
+                    ? "bg-orange-50 border-orange-400 text-[#e65100]"
+                    : "border-gray-200 text-[#e65100] hover:bg-orange-50/50"
+                }`}
+              >
+                Notes
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDrawerTab("qa")}
+                className={`px-2.5 py-1 rounded border text-xs font-semibold transition-colors ${
+                  drawerTab === "qa"
+                    ? "bg-orange-50 border-orange-400 text-[#e65100]"
+                    : "border-gray-200 text-[#e65100] hover:bg-orange-50/50"
+                }`}
+              >
+                Q+A
+              </button>
+            </div>
+          </div>
+
+          {/* 4. Main Drawer Body (Policy Buttons & Activity Feed) */}
+          <div className="flex-1 overflow-y-auto">
+            {/* POSITIVE OR NEGATIVE BEHAVIOUR POLICY AWARDS */}
+            {(drawerTab === "positive" || drawerTab === "negative") && (
+              <div className="p-4 bg-white">
+                <div className="grid grid-cols-4 sm:grid-cols-5 gap-2.5">
+                  {(drawerTab === "positive" ? positiveBehaviours : negativeBehaviours).map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => {
+                        setSinglePupilForIncident(selectedPupilForDrawer);
+                        handleSelectBehaviourForIncident(b);
+                      }}
+                      className="group flex flex-col items-center justify-center p-2 rounded border border-gray-200 bg-white hover:shadow-md transition-all text-center aspect-square"
+                    >
+                      <div className="relative mb-1">
+                        <span
+                          className={`inline-flex h-9 w-9 items-center justify-center rounded-full text-white font-extrabold text-sm shadow-2xs ${
+                            drawerTab === "positive" ? "bg-[#4caf50]" : "bg-[#f44336]"
+                          }`}
+                        >
+                          {b.points > 0 ? b.points : Math.abs(b.points)}
+                        </span>
+                        <Briefcase className="h-3 w-3 absolute -top-1 -right-1 text-gray-500" />
+                      </div>
+                      <span className="text-[10px] font-bold text-gray-700 leading-tight line-clamp-1">
+                        {b.name}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Coloured border dividing awards from activity feed */}
+                <div
+                  className={`mt-4 border-b-2 ${
+                    drawerTab === "positive" ? "border-[#4caf50]" : "border-[#f44336]"
+                  }`}
+                />
               </div>
             )}
 
-            {drawerTab === "negative" && (
-              <div className="grid grid-cols-2 gap-2">
-                {negativeBehaviours.map((b) => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    onClick={() => {
-                      setSinglePupilForIncident(selectedPupilForDrawer);
-                      handleSelectBehaviourForIncident(b);
-                    }}
-                    className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50/50 hover:bg-rose-100/70 p-2.5 text-left"
-                  >
-                    <BehaviourIcon name={b.icon} className="h-4 w-4 text-rose-700 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-gray-900 truncate">{b.name}</p>
-                      <p className="text-[10px] text-rose-700 font-extrabold">{b.points}</p>
-                    </div>
-                  </button>
-                ))}
+            {/* SEN TAB VIEW */}
+            {drawerTab === "sen" && (
+              <div className="p-5 space-y-4 text-xs">
+                <div className="rounded-lg bg-orange-50 border border-orange-200 p-3">
+                  <h4 className="font-bold text-orange-900 mb-1">Special Educational Needs (SEN) Profile</h4>
+                  <p className="text-orange-800">
+                    Category: {selectedPupilForDrawer.sen ? "SEN Support (Code 13.2)" : "No identified SEN requirements"}
+                  </p>
+                </div>
+                <div className="rounded-md border border-gray-200 p-3 bg-white space-y-2">
+                  <p className="font-bold text-gray-800">Classroom Strategies:</p>
+                  <ul className="list-disc list-inside text-gray-600 space-y-1">
+                    <li>Allow extra processing time for written prompts.</li>
+                    <li>Provide visual step-by-step checklists.</li>
+                    <li>Regular check-ins during independent task time.</li>
+                  </ul>
+                </div>
               </div>
             )}
 
-            {drawerTab === "history" && (
-              <div className="space-y-2">
+            {/* SAFEGUARDING TAB VIEW */}
+            {drawerTab === "safeguarding" && (
+              <div className="p-5 space-y-4 text-xs">
+                <div className="rounded-lg bg-red-50 border border-red-200 p-3">
+                  <h4 className="font-bold text-red-900 mb-1 flex items-center gap-1.5">
+                    <ShieldAlert className="h-4 w-4 text-red-600" />
+                    Log Safeguarding Concern
+                  </h4>
+                  <p className="text-red-800 text-[11px]">
+                    This entry will notify the Designated Safeguarding Lead (DSL) immediately.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Severity Level</label>
+                  <select
+                    value={safeguardLevel}
+                    onChange={(e) => setSafeguardLevel(e.target.value)}
+                    className="w-full rounded border border-gray-300 p-2 text-xs bg-white"
+                  >
+                    <option value="Low">Low (General Observation / Note)</option>
+                    <option value="Medium">Medium (Concerning Change / Wellbeing)</option>
+                    <option value="High">High (Immediate Safeguarding Incident)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Details of Concern</label>
+                  <textarea
+                    rows={4}
+                    value={safeguardNote}
+                    onChange={(e) => setSafeguardNote(e.target.value)}
+                    placeholder="Describe facts, observations, or student disclosures..."
+                    className="w-full rounded border border-gray-300 p-2 text-xs focus:outline-none focus:border-red-500"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!safeguardNote.trim()) {
+                      toast.error("Please enter concern details");
+                      return;
+                    }
+                    addPupilNote(selectedPupilForDrawer.id, `[SAFEGUARDING - ${safeguardLevel}] ${safeguardNote}`);
+                    toast.success("Safeguarding concern logged and forwarded to DSL");
+                    setSafeguardNote("");
+                    setDrawerTab("positive");
+                  }}
+                  className="w-full rounded bg-red-600 hover:bg-red-700 text-white font-bold py-2 shadow-2xs"
+                >
+                  Submit Safeguarding Record
+                </button>
+              </div>
+            )}
+
+            {/* NOTES TAB VIEW */}
+            {drawerTab === "notes" && (
+              <div className="p-5 space-y-4 text-xs">
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Add Teacher / Pastoral Note</label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newNoteContent}
+                      onChange={(e) => setNewNoteContent(e.target.value)}
+                      placeholder="Type a note about this lesson..."
+                      className="flex-1 rounded border border-gray-300 px-3 py-1.5 text-xs focus:outline-none focus:border-blue-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!newNoteContent.trim()) return;
+                        addPupilNote(selectedPupilForDrawer.id, newNoteContent);
+                        toast.success("Note saved");
+                        setNewNoteContent("");
+                      }}
+                      className="rounded bg-[#1e88e5] hover:bg-[#1565c0] text-white px-3 py-1.5 font-bold"
+                    >
+                      Add Note
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-2 pt-2">
+                  <h4 className="font-bold text-gray-800">Pupil Note History:</h4>
+                  {notes
+                    .filter((n) => n.pupilId === selectedPupilForDrawer.id)
+                    .map((n) => (
+                      <div key={n.id} className="p-2.5 rounded border border-gray-200 bg-gray-50 text-gray-700">
+                        <p className="text-xs">{n.content}</p>
+                        <p className="text-[10px] text-gray-400 mt-1">{new Date(n.createdAt).toLocaleDateString()}</p>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+
+            {/* Q+A TAB VIEW */}
+            {drawerTab === "qa" && (
+              <div className="p-5 space-y-4 text-xs">
+                <div className="rounded-lg bg-blue-50 border border-blue-200 p-3">
+                  <h4 className="font-bold text-blue-900 mb-1">Lesson Question & Answer Tracker</h4>
+                  <p className="text-blue-800">Track class contributions and questions asked.</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      recordBehaviourEvent({
+                        pupilId: selectedPupilForDrawer.id,
+                        behaviourTypeId: positiveBehaviours[0]?.id ?? "positive-1",
+                        classId: cls.id,
+                        note: `${selectedPupilForDrawer.firstName} answered a question correctly in ${cls.name} asked by ${staffName}`,
+                      });
+                      toast.success("Correct answer recorded");
+                    }}
+                    className="p-3 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold text-center"
+                  >
+                    + Correct Answer
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      recordBehaviourEvent({
+                        pupilId: selectedPupilForDrawer.id,
+                        behaviourTypeId: positiveBehaviours[1]?.id ?? "positive-2",
+                        classId: cls.id,
+                        note: `${selectedPupilForDrawer.firstName} volunteered an answer in ${cls.name}`,
+                      });
+                      toast.success("Participation recorded");
+                    }}
+                    className="p-3 rounded-lg border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold text-center"
+                  >
+                    + Participation / Attempt
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* 5. ACTIVITY FEED (MATCHES IMAGE-6.PNG LIST) */}
+            <div className="p-4 bg-white space-y-3">
+              {/* Blue Centered Date Header */}
+              <div className="text-center">
+                <span className="text-xs font-bold text-[#1e88e5]">
+                  {new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
+                </span>
+              </div>
+
+              {/* Event rows */}
+              <div className="divide-y divide-gray-100">
                 {events
                   .filter((e) => e.pupilId === selectedPupilForDrawer.id)
-                  .slice(0, 15)
                   .map((e) => {
                     const b = behaviourTypes.find((bt) => bt.id === e.behaviourTypeId);
+                    const isPositive = b?.polarity === "positive";
+
                     return (
-                      <div
-                        key={e.id}
-                        className="rounded border border-gray-200 p-2 flex items-center justify-between text-xs"
-                      >
-                        <div>
-                          <p className="font-bold text-gray-900">{b?.name ?? "Behaviour"}</p>
-                          <p className="text-[10px] text-gray-500">{new Date(e.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {e.note || "No notes"}</p>
+                      <div key={e.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          {/* Pupil Avatar with Badge */}
+                          <div className="relative shrink-0">
+                            <PupilAvatar pupil={selectedPupilForDrawer} size="sm" />
+                            <span
+                              className={`absolute -top-1 -right-1 inline-flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-extrabold text-white shadow-2xs ${
+                                isPositive ? "bg-[#4caf50]" : "bg-[#f44336]"
+                              }`}
+                            >
+                              {isPositive ? `+${b?.points ?? 1}` : `${b?.points ?? -1}`}
+                            </span>
+                          </div>
+
+                          {/* Event Text */}
+                          <div className="min-w-0 flex-1">
+                            <p className="font-bold text-gray-900">
+                              {selectedPupilForDrawer.firstName} {selectedPupilForDrawer.lastName}
+                            </p>
+                            <p className="text-[11px] text-gray-600 truncate">
+                              <span className="font-semibold text-gray-800">{b?.name ?? "Award"}</span>{" "}
+                              awarded in {cls.name} by {staffName} in Room {cls.room}
+                            </p>
+                          </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            deleteBehaviourEvent(e.id);
-                            toast.success("Event deleted");
-                          }}
-                          className="text-gray-400 hover:text-red-600 p-1"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+
+                        {/* Timestamp, Star & Trash Can */}
+                        <div className="flex items-center gap-2 shrink-0 text-gray-400">
+                          <span className="text-[11px] text-gray-500 font-medium">
+                            {new Date(e.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          </span>
+                          <button type="button" className="hover:text-amber-500">
+                            <Star className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              deleteBehaviourEvent(e.id);
+                              toast.success("Event removed from activity feed");
+                            }}
+                            className="hover:text-red-600"
+                            title="Delete event"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
                     );
                   })}
               </div>
-            )}
+            </div>
           </div>
         </div>
       )}
