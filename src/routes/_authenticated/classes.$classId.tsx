@@ -87,19 +87,10 @@ function ClassSeatingPlanPage() {
     return getSeatingGrid(cls.id);
   }, [cls, getSeatingGrid]);
 
-  // Badge toggles
-  const [showPhotos, setShowPhotos] = useState(true);
-  const [showScores, setShowScores] = useState(true);
-  const [showSEN, setShowSEN] = useState(true);
-  const [showFSM, setShowFSM] = useState(true);
-  const [showEAL, setShowEAL] = useState(true);
-  const [showOnReport, setShowOnReport] = useState(true);
-  const [showTarget, setShowTarget] = useState(false);
-
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [selectedDeskIndices, setSelectedDeskIndices] = useState<Set<number>>(new Set());
 
-  // Room / desk designer mode
+  // Custom table & desk builder states
   const [editLayoutMode, setEditLayoutMode] = useState(false);
   const [layoutTool, setLayoutTool] = useState<"single" | "double" | "pod4" | "aisle" | "clear">("single");
 
@@ -115,22 +106,16 @@ function ClassSeatingPlanPage() {
     return `${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   });
 
-  // Pupil sidebar
+  // Quick Pupil Sidebar
   const [quickPupilId, setQuickPupilId] = useState<string | null>(null);
-  const [sidebarTab, setSidebarTab] = useState<"positive" | "negative" | "wellbeing" | "report" | "safeguarding">("positive");
-  const [wellbeingMood, setWellbeingMood] = useState<number | null>(null);
-  const [safeguardingStaff, setSafeguardingStaff] = useState("");
-  const [safeguardingReason, setSafeguardingReason] = useState("");
-  const [safeguardingConcern, setSafeguardingConcern] = useState<string[]>([]);
-  const [reportPeriod, setReportPeriod] = useState("Period 1");
-  const [reportStatus, setReportStatus] = useState<"met" | "partially_met" | "not_met">("met");
-  const [reportComment, setReportComment] = useState("");
+  const [sidebarTab, setSidebarTab] = useState<"positive" | "negative" | "other" | "safeguarding" | "report" | "notes">("positive");
+  const [incidentCategory, setIncidentCategory] = useState<"all" | "classroom" | "corridor" | "playground">("all");
 
-  // Dialogs
-  const [unseatedDrawerOpen, setUnseatedDrawerOpen] = useState(false);
+  // Additional dialogs
   const [rearrangeOpen, setRearrangeOpen] = useState(false);
   const [pupilDataOpen, setPupilDataOpen] = useState(false);
   const [endClassReportOpen, setEndClassReportOpen] = useState(false);
+  const [unseatedDrawerOpen, setUnseatedDrawerOpen] = useState(false);
   const [detentionDialogOpen, setDetentionDialogOpen] = useState(false);
   const [fullReportModalPupil, setFullReportModalPupil] = useState<Pupil | null>(null);
 
@@ -140,102 +125,176 @@ function ClassSeatingPlanPage() {
   const [awardModalOpen, setAwardModalOpen] = useState(false);
   const [modalPupilIds, setModalPupilIds] = useState<string[]>([]);
 
+  // Form states for sidebar
+  const [wellbeingMood, setWellbeingMood] = useState<number>(3);
+  const [safeguardingReason, setSafeguardingReason] = useState("");
+  const [safeguardingStaff, setSafeguardingStaff] = useState("Mr M White");
+  const [reportPeriod, setReportPeriod] = useState<"Period 1" | "Period 2" | "Period 3" | "Period 4" | "Period 5">("Period 1");
+  const [reportFeedback, setReportFeedback] = useState("Achieved lesson expectations");
+
   if (!cls) {
     return (
       <div className="p-8 text-center text-muted-foreground">
-        Class not found.{" "}
-        <Link to="/classes" className="text-primary underline">
-          Back to Classes
-        </Link>
+        Class not found. <Link to="/classes" className="underline font-bold text-primary">Return to Classes</Link>
       </div>
     );
   }
 
-  const seatedPupilIds = new Set(
-    slots
-      .filter((s): s is { kind: "pupil"; pupilId: string } => s.kind === "pupil")
-      .map((s) => s.pupilId)
-  );
-  const unseatedPupils = cls.pupilIds
-    .filter((id) => !seatedPupilIds.has(id))
-    .map((id) => pupilById.get(id))
-    .filter((p): p is Pupil => Boolean(p));
+  const seatedPupilIds = useMemo(() => {
+    const set = new Set<string>();
+    slots.forEach((s) => {
+      if (s.kind === "pupil") set.add(s.pupilId);
+    });
+    return set;
+  }, [slots]);
+
+  const classPupils = useMemo(() => {
+    return cls.pupilIds
+      .map((id) => pupilById.get(id))
+      .filter((p): p is Pupil => Boolean(p));
+  }, [cls.pupilIds, pupilById]);
+
+  const unseatedPupils = useMemo(() => {
+    return classPupils.filter((p) => !seatedPupilIds.has(p.id));
+  }, [classPupils, seatedPupilIds]);
 
   const quickPupil = quickPupilId ? pupilById.get(quickPupilId) ?? null : null;
 
-  const positiveBehaviours = behaviours.filter((b) => b.polarity === "positive");
-  const negativeBehaviours = behaviours.filter((b) => b.polarity === "negative");
-
-  // Chronological event activity feed for the selected pupil in this class
-  const pupilClassEvents = useMemo(() => {
+  // Events for quickPupil in this class
+  const pupilEventsInClass = useMemo(() => {
     if (!quickPupil) return [];
     return events
       .filter((e) => e.pupilId === quickPupil.id && (!cls || e.classId === cls.id))
-      .sort((a, b) => b.timestamp - a.timestamp);
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
   }, [events, quickPupil, cls]);
 
-  // Selected pupils in multi-award mode
+  const positiveBehaviours = useMemo(
+    () => behaviours.filter((b) => b.polarity === "positive"),
+    [behaviours]
+  );
+  const negativeBehaviours = useMemo(
+    () => behaviours.filter((b) => b.polarity === "negative"),
+    [behaviours]
+  );
+
+  // Active pupils targeted for the incident modal
   const pendingIncidentPupils = useMemo(() => {
     return Array.from(selectedDeskIndices)
       .map((idx) => {
-        const s = slots[idx];
-        return s && s.kind === "pupil" ? pupilById.get(s.pupilId) : null;
+        const slot = slots[idx];
+        if (slot && slot.kind === "pupil") {
+          return pupilById.get(slot.pupilId) ?? null;
+        }
+        return null;
       })
       .filter((p): p is Pupil => Boolean(p));
   }, [selectedDeskIndices, slots, pupilById]);
 
-  // Active pupils targeted for the incident modal (either single from sidebar or multiple)
   const activeIncidentPupils = useMemo(() => {
     if (singlePupilForIncident) return [singlePupilForIncident];
     return pendingIncidentPupils;
   }, [singlePupilForIncident, pendingIncidentPupils]);
 
   // Handlers
-  const handlePickRandom = () => {
-    const activeIds = Array.from(seatedPupilIds);
-    if (activeIds.length === 0) {
-      toast.info("No pupils seated in this room to pick from");
-      return;
+  const handleToggleDeskSelect = (index: number) => {
+    const next = new Set(selectedDeskIndices);
+    if (next.has(index)) {
+      next.delete(index);
+    } else {
+      next.add(index);
     }
-    const chosen = activeIds[Math.floor(Math.random() * activeIds.length)]!;
-    setRandomHighlightedPupilId(chosen);
-    setQuickPupilId(chosen);
-    setSidebarTab("positive");
-    const p = pupilById.get(chosen);
-    toast.success(`Selected: ${p?.firstName} ${p?.lastName}`);
+    setSelectedDeskIndices(next);
   };
 
-  const handleApplyPreset = (preset: "rows" | "pairs" | "groups" | "horseshoe") => {
-    const updated = applyRoomPreset(cls.pupilIds, cls.rows, cls.cols, preset);
-    setSeatingGrid(cls.id, updated);
-    toast.success(`Applied ${preset} room layout`);
+  const handleSelectAll = () => {
+    const all = new Set<number>();
+    slots.forEach((s, idx) => {
+      if (s.kind === "pupil") all.add(idx);
+    });
+    setSelectedDeskIndices(all);
+  };
+
+  const handleSelectNone = () => {
+    setSelectedDeskIndices(new Set());
+  };
+
+  const handlePickRandom = () => {
+    const seatedList: { id: string; name: string }[] = [];
+    slots.forEach((s) => {
+      if (s.kind === "pupil") {
+        const p = pupilById.get(s.pupilId);
+        if (p) seatedList.push({ id: p.id, name: `${p.firstName} ${p.lastName}` });
+      }
+    });
+
+    if (seatedList.length === 0) {
+      toast.info("No pupils currently seated in this room.");
+      return;
+    }
+
+    const picked = seatedList[Math.floor(Math.random() * seatedList.length)]!;
+    setRandomHighlightedPupilId(picked.id);
+    setQuickPupilId(picked.id);
+    setSidebarTab("positive");
+    toast.success(`Random Pupil Picked: ${picked.name}`);
   };
 
   const handleUnseatAll = () => {
-    const cleared: DeskSlot[] = slots.map((s) => (s.kind === "aisle" ? { kind: "aisle" } : { kind: "empty" }));
-    setSeatingGrid(cls.id, cleared);
+    const next = slots.map((s): DeskSlot => {
+      if (s.kind === "pupil") return { kind: "empty" };
+      return s;
+    });
+    setSeatingGrid(cls.id, next);
     setSelectedDeskIndices(new Set());
-    setSwapFirstIndex(null);
-    toast.success("All pupils unseated to side drawer");
+    setMultiSelectMode(false);
+    toast.info("All pupils unseated into tray");
   };
 
-  // Custom table and desk designer actions
+  const handleAutoSeatAll = () => {
+    const unseated = [...unseatedPupils];
+    if (unseated.length === 0) {
+      toast.info("No unseated pupils left");
+      return;
+    }
+
+    const updated = [...slots];
+    let uIndex = 0;
+
+    for (let i = 0; i < updated.length; i++) {
+      if (updated[i]?.kind === "empty" && uIndex < unseated.length) {
+        updated[i] = { kind: "pupil", pupilId: unseated[uIndex]!.id };
+        uIndex++;
+      }
+    }
+
+    setSeatingGrid(cls.id, updated);
+    toast.success(`Auto-seated ${uIndex} pupil(s) onto empty desks`);
+    setUnseatedDrawerOpen(false);
+  };
+
+  const handleApplyPreset = (preset: "rows" | "pairs" | "groups" | "horseshoe") => {
+    const newGrid = applyRoomPreset(preset, cls.pupilIds);
+    setSeatingGrid(cls.id, newGrid);
+    setSelectedDeskIndices(new Set());
+    toast.success(`Applied ${preset} room layout preset`);
+  };
+
   const handleSlotDesignClick = (index: number) => {
     const updated = [...slots];
-    const totalCols = cls.cols;
+    const totalCols = 8;
+    const row = Math.floor(index / totalCols);
+    const col = index % totalCols;
 
     if (layoutTool === "single") {
       updated[index] = { kind: "empty" };
       toast.info("Single desk placed");
     } else if (layoutTool === "double") {
       updated[index] = { kind: "empty" };
-      if ((index + 1) % totalCols !== 0 && index + 1 < updated.length) {
+      if (col < totalCols - 1) {
         updated[index + 1] = { kind: "empty" };
       }
-      toast.info("Double desk placed");
+      toast.info("Paired desk placed");
     } else if (layoutTool === "pod4") {
-      const row = Math.floor(index / totalCols);
-      const col = index % totalCols;
       const targets = [
         row * totalCols + col,
         row * totalCols + (col + 1),
@@ -269,18 +328,13 @@ function ClassSeatingPlanPage() {
     if (!slot) return;
 
     if (multiSelectMode) {
-      const next = new Set(selectedDeskIndices);
-      if (next.has(index)) next.delete(index);
-      else next.add(index);
-      setSelectedDeskIndices(next);
+      if (slot.kind === "pupil") {
+        handleToggleDeskSelect(index);
+      }
       return;
     }
 
     if (swapFirstIndex !== null) {
-      if (swapFirstIndex === index) {
-        setSwapFirstIndex(null);
-        return;
-      }
       const updated = [...slots];
       const slotA = updated[swapFirstIndex];
       const slotB = updated[index];
@@ -302,19 +356,20 @@ function ClassSeatingPlanPage() {
 
   // Multi-award picker selection
   const handleSelectBehaviourForIncident = (beh: BehaviourType) => {
-    setSinglePupilForIncident(null);
     setPendingIncidentBehaviour(beh);
     setMultiAwardPickerOpen(false);
+    setQuickPupilId(null); // Closes sidebar when note dialog appears
     setIncidentDetailsOpen(true);
   };
 
-  // Sidebar behaviour tile click -> opens modal in middle of screen like the image
+  // Sidebar behaviour tile click
   const handleQuickAward = (behaviourId: string) => {
     if (!quickPupil) return;
     const beh = behaviours.find((b) => b.id === behaviourId);
     if (!beh) return;
     setSinglePupilForIncident(quickPupil);
     setPendingIncidentBehaviour(beh);
+    setQuickPupilId(null); // Closes sidebar when note dialog appears
     setIncidentDetailsOpen(true);
   };
 
@@ -352,6 +407,7 @@ function ClassSeatingPlanPage() {
     }
   };
 
+  // "Save & continue" immediately re-opens the centered Positive & Negative award grid
   const handleSaveAndContinueIncident = async () => {
     if (!pendingIncidentBehaviour || activeIncidentPupils.length === 0) return;
     const pupilIds = activeIncidentPupils.map((p) => p.id);
@@ -378,10 +434,8 @@ function ClassSeatingPlanPage() {
     setPendingIncidentBehaviour(null);
     setIncidentNote("");
 
-    // Re-open award selection so user can immediately award another behaviour
-    if (!singlePupilForIncident && multiSelectMode) {
-      setMultiAwardPickerOpen(true);
-    }
+    // Brings user directly into the middle screen where they can do negatives & positives
+    setMultiAwardPickerOpen(true);
   };
 
   const handleReferIncident = async () => {
@@ -414,69 +468,72 @@ function ClassSeatingPlanPage() {
     }
   };
 
-  const handleSaveWellbeing = () => {
+  const handleSaveWellbeing = async () => {
     if (!quickPupil) return;
-    addNote(
+    await addNote(
       quickPupil.id,
-      `[Wellbeing Check-in] Mood: ${wellbeingMood ?? 0}. Routine pastoral tracker update.`,
-      "Pastoral"
+      `Wellbeing tracker check-in score: ${wellbeingMood}/5. Staff check recorded.`,
+      "Wellbeing"
     );
     toast.success(`Saved wellbeing check for ${quickPupil.firstName}`);
   };
 
-  const handleSaveSafeguarding = () => {
+  const handleSaveSafeguarding = async () => {
     if (!quickPupil) return;
-    addNote(
+    await addNote(
       quickPupil.id,
-      `[SAFEGUARDING CONCERN] Staff: ${safeguardingStaff || "Class Teacher"} | Concerns: ${
-        safeguardingConcern.join(", ") || "General Concern"
-      } | Details: ${safeguardingReason}`,
+      `[SAFEGUARDING LOGGED by ${safeguardingStaff}]: ${safeguardingReason || "Pastoral observation recorded."}`,
       "Safeguarding"
     );
-    toast.error(`Safeguarding incident logged for ${quickPupil.firstName}`);
     setSafeguardingReason("");
-    setSafeguardingConcern([]);
+    toast.error(`Safeguarding incident logged for ${quickPupil.firstName}`);
   };
 
-  const handleSignOffReport = () => {
+  const handleSignOffReport = async () => {
     if (!quickPupil) return;
-    addNote(
+    await addNote(
       quickPupil.id,
-      `[On-Report Sign-off - ${reportPeriod}] Target Status: ${reportStatus.toUpperCase()}. Teacher Comment: ${
-        reportComment || "Checked in lesson"
-      }`,
-      "Support Plan"
+      `On-Report lesson sign-off for ${cls.name} (${reportPeriod}): ${reportFeedback}`,
+      "OnReport"
     );
     toast.success(`Signed off ${reportPeriod} report card for ${quickPupil.firstName}`);
-    setReportComment("");
   };
 
   return (
-    <div className="min-h-screen bg-muted/20 pb-20">
-      {/* TOP BAR */}
-      <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur-md px-4 py-2.5 shadow-2xs">
-        <div className="mx-auto max-w-7xl flex flex-wrap items-center justify-between gap-3">
+    <div className="min-h-screen bg-[#f4f6f8] text-foreground flex flex-col">
+      {/* PROFESSIONAL CLEAN CLASSROOM TOOLBAR */}
+      <header className="sticky top-0 z-30 border-b border-border bg-background px-4 py-2.5 shadow-2xs">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Link to="/classes" className="flex items-center gap-2 group">
-              <div className="transition-transform group-hover:scale-105">
-                <ClassChartsEmblem size={32} />
-              </div>
-              <div>
-                <h1 className="text-base font-extrabold text-foreground leading-tight flex items-center gap-2">
-                  {cls.name}
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded bg-muted text-muted-foreground">
-                    {cls.room}
-                  </span>
-                </h1>
-                <p className="text-xs text-muted-foreground">
-                  {cls.teacher} · {seatedPupilIds.size} / {cls.pupilIds.length} pupils seated
-                </p>
-              </div>
+            <Link
+              to="/classes"
+              className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground transition-colors"
+            >
+              ← Back to Classes
             </Link>
+            <div className="h-4 w-px bg-border" />
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-extrabold text-foreground tracking-tight">
+                  {cls.name}
+                </h1>
+                <span className="rounded bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary">
+                  {cls.subject}
+                </span>
+                <span className="rounded bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                  Room {cls.room}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                <span>{cls.period}</span>
+                <span>·</span>
+                <span>{classPupils.length} pupils enrolled ({unseatedPupils.length} unseated)</span>
+              </div>
+            </div>
           </div>
 
-          {/* ACTION BUTTONS */}
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Action buttons */}
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={handlePickRandom}
@@ -490,17 +547,16 @@ function ClassSeatingPlanPage() {
               type="button"
               onClick={() => {
                 setMultiSelectMode(!multiSelectMode);
-                setSelectedDeskIndices(new Set());
-                if (editLayoutMode) setEditLayoutMode(false);
+                if (multiSelectMode) setSelectedDeskIndices(new Set());
               }}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold shadow-2xs transition-colors ${
                 multiSelectMode
                   ? "bg-red-600 text-white hover:bg-red-700"
-                  : "border border-border bg-card text-foreground hover:bg-muted"
+                  : "border border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300 hover:bg-red-500/20"
               }`}
             >
               <Award className="h-3.5 w-3.5" />
-              {multiSelectMode ? "Cancel Multi" : "Award Multiple"}
+              {multiSelectMode ? "Cancel Select" : "Award Multiple"}
             </button>
 
             <button
@@ -516,7 +572,7 @@ function ClassSeatingPlanPage() {
               }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
-              {editLayoutMode ? "Finish Layout" : "Edit Tables & Desks"}
+              {editLayoutMode ? "Finish Layout" : "Edit Tables"}
             </button>
 
             <button
@@ -531,6 +587,33 @@ function ClassSeatingPlanPage() {
                   {unseatedPupils.length}
                 </span>
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setRearrangeOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-bold text-foreground shadow-2xs hover:bg-muted"
+            >
+              <RotateCw className="h-3.5 w-3.5" />
+              Rearrange
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPupilDataOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-bold text-foreground shadow-2xs hover:bg-muted"
+            >
+              <BarChart2 className="h-3.5 w-3.5" />
+              Pupil Data
+            </button>
+
+            <button
+              type="button"
+              onClick={handleUnseatAll}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 px-3 py-1.5 text-xs font-bold hover:bg-rose-100"
+            >
+              <XCircle className="h-3.5 w-3.5" />
+              Unseat all
             </button>
 
             <button
@@ -579,290 +662,124 @@ function ClassSeatingPlanPage() {
             </button>
           </div>
         </div>
-
-        {/* SUB-TOOLBAR: BADGES & DESK CONTROLS */}
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide mr-1">
-              Badges:
-            </span>
-            <button
-              type="button"
-              onClick={() => setShowPhotos(!showPhotos)}
-              className={`rounded px-2 py-0.5 text-[11px] font-semibold border ${
-                showPhotos ? "bg-primary/10 border-primary text-primary" : "border-border text-muted-foreground"
-              }`}
-            >
-              Photos
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowScores(!showScores)}
-              className={`rounded px-2 py-0.5 text-[11px] font-semibold border ${
-                showScores ? "bg-primary/10 border-primary text-primary" : "border-border text-muted-foreground"
-              }`}
-            >
-              Scores
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowSEN(!showSEN)}
-              className={`rounded px-2 py-0.5 text-[11px] font-semibold border ${
-                showSEN ? "bg-amber-500/10 border-amber-500 text-amber-700 dark:text-amber-400" : "border-border text-muted-foreground"
-              }`}
-            >
-              SEN
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowFSM(!showFSM)}
-              className={`rounded px-2 py-0.5 text-[11px] font-semibold border ${
-                showFSM ? "bg-blue-500/10 border-blue-500 text-blue-600" : "border-border text-muted-foreground"
-              }`}
-            >
-              Pupil Premium
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowEAL(!showEAL)}
-              className={`rounded px-2 py-0.5 text-[11px] font-semibold border ${
-                showEAL ? "bg-purple-500/10 border-purple-500 text-purple-700 dark:text-purple-400" : "border-border text-muted-foreground"
-              }`}
-            >
-              EAL
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowOnReport(!showOnReport)}
-              className={`rounded px-2 py-0.5 text-[11px] font-semibold border ${
-                showOnReport ? "bg-orange-500/10 border-orange-500 text-orange-700 dark:text-orange-400" : "border-border text-muted-foreground"
-              }`}
-            >
-              On-Report
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowTarget(!showTarget)}
-              className={`rounded px-2 py-0.5 text-[11px] font-semibold border ${
-                showTarget ? "bg-primary/10 border-primary text-primary" : "border-border text-muted-foreground"
-              }`}
-            >
-              Target Grades
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setRearrangeOpen(true)}
-              className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-muted"
-            >
-              <RotateCw className="h-3 w-3" />
-              Rearrange
-            </button>
-            <button
-              type="button"
-              onClick={() => setPupilDataOpen(true)}
-              className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-muted"
-            >
-              <BarChart2 className="h-3 w-3" />
-              Pupil Data
-            </button>
-            <button
-              type="button"
-              onClick={handleUnseatAll}
-              className="inline-flex items-center gap-1 rounded border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 px-2 py-1 text-[11px] font-bold hover:bg-rose-100 dark:hover:bg-rose-900/60"
-            >
-              <XCircle className="h-3 w-3" />
-              Unseat all
-            </button>
-          </div>
-        </div>
       </header>
 
       {/* MULTI-SELECT FLOATING BAR */}
       {multiSelectMode && (
-        <div className="sticky top-[86px] z-20 bg-slate-900 text-white px-4 py-2.5 shadow-lg border-b border-slate-800 animate-in fade-in duration-150">
+        <div className="sticky top-[58px] z-20 bg-slate-900 text-white px-4 py-2.5 shadow-lg border-b border-slate-800 animate-in fade-in duration-150">
           <div className="mx-auto max-w-7xl flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-red-600 text-white text-xs font-bold">
                 {selectedDeskIndices.size}
               </span>
-              <span className="text-xs font-bold text-slate-200">
-                Pupils selected for multiple award
-              </span>
+              <span className="text-xs font-bold">Pupils selected for multi-award</span>
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  const allSeated = new Set<number>();
-                  slots.forEach((s, idx) => {
-                    if (s.kind === "pupil") allSeated.add(idx);
-                  });
-                  if (selectedDeskIndices.size === allSeated.size) {
-                    setSelectedDeskIndices(new Set());
-                  } else {
-                    setSelectedDeskIndices(allSeated);
-                  }
-                }}
-                className="rounded bg-slate-800 border border-slate-700 px-3 py-1.5 text-xs font-semibold hover:bg-slate-700 text-white transition-colors"
+                onClick={handleSelectAll}
+                className="rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 px-2.5 py-1 text-xs font-semibold"
               >
-                Toggle all
+                Select All
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setSelectedDeskIndices(new Set());
-                  setMultiSelectMode(false);
-                }}
-                className="rounded bg-slate-800 border border-slate-700 px-3 py-1.5 text-xs font-semibold hover:bg-slate-700 text-white transition-colors"
+                onClick={handleSelectNone}
+                className="rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 px-2.5 py-1 text-xs font-semibold"
               >
-                Cancel
+                Select None
               </button>
               <button
                 type="button"
                 disabled={selectedDeskIndices.size === 0}
-                onClick={() => setMultiAwardPickerOpen(true)}
-                className="rounded bg-[#ff8c00] hover:bg-[#e07b00] px-4 py-1.5 text-xs font-bold text-white shadow-sm transition-colors disabled:opacity-40"
+                onClick={() => {
+                  setSinglePupilForIncident(null);
+                  setMultiAwardPickerOpen(true);
+                }}
+                className="rounded bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 px-3.5 py-1 text-xs font-bold text-white transition-colors"
               >
-                Choose award
+                Choose Award ({selectedDeskIndices.size})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMultiSelectMode(false);
+                  setSelectedDeskIndices(new Set());
+                }}
+                className="rounded p-1 text-slate-400 hover:text-white"
+              >
+                <X className="h-4 w-4" />
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* ROOM & DESK DESIGNER BAR */}
+      {/* CUSTOM DESK BUILDER SUB-BAR */}
       {editLayoutMode && (
-        <div className="sticky top-[86px] z-20 bg-blue-900 text-white px-4 py-3 shadow-xl border-b border-blue-800 animate-in fade-in duration-150">
-          <div className="mx-auto max-w-7xl flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold text-blue-200 uppercase tracking-wider mr-1">
-                Desk Tools:
-              </span>
+        <div className="sticky top-[58px] z-20 bg-blue-900 text-white px-4 py-2 shadow-md border-b border-blue-800 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-bold">
+            <LayoutGrid className="h-4 w-4 text-blue-300" />
+            <span>Click any grid space to place desks or aisles:</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {(
+              [
+                { id: "single", label: "Single Desk" },
+                { id: "double", label: "Double Desk" },
+                { id: "pod4", label: "4-Desk Pod" },
+                { id: "aisle", label: "Walkway / Aisle" },
+                { id: "clear", label: "Clear Slot" },
+              ] as const
+            ).map((tool) => (
               <button
+                key={tool.id}
                 type="button"
-                onClick={() => setLayoutTool("single")}
-                className={`rounded px-3 py-1 text-xs font-bold transition-colors ${
-                  layoutTool === "single"
-                    ? "bg-white text-blue-900 shadow-sm"
+                onClick={() => setLayoutTool(tool.id)}
+                className={`rounded px-2.5 py-1 text-xs font-bold transition-all ${
+                  layoutTool === tool.id
+                    ? "bg-white text-blue-950 shadow-xs"
                     : "bg-blue-800 text-blue-100 hover:bg-blue-700"
                 }`}
               >
-                Single Desk
+                {tool.label}
               </button>
-              <button
-                type="button"
-                onClick={() => setLayoutTool("double")}
-                className={`rounded px-3 py-1 text-xs font-bold transition-colors ${
-                  layoutTool === "double"
-                    ? "bg-white text-blue-900 shadow-sm"
-                    : "bg-blue-800 text-blue-100 hover:bg-blue-700"
-                }`}
-              >
-                Double Desk
-              </button>
-              <button
-                type="button"
-                onClick={() => setLayoutTool("pod4")}
-                className={`rounded px-3 py-1 text-xs font-bold transition-colors ${
-                  layoutTool === "pod4"
-                    ? "bg-white text-blue-900 shadow-sm"
-                    : "bg-blue-800 text-blue-100 hover:bg-blue-700"
-                }`}
-              >
-                4-Pod Table
-              </button>
-              <button
-                type="button"
-                onClick={() => setLayoutTool("aisle")}
-                className={`rounded px-3 py-1 text-xs font-bold transition-colors ${
-                  layoutTool === "aisle"
-                    ? "bg-white text-blue-900 shadow-sm"
-                    : "bg-blue-800 text-blue-100 hover:bg-blue-700"
-                }`}
-              >
-                Walkway / Aisle
-              </button>
-              <button
-                type="button"
-                onClick={() => setLayoutTool("clear")}
-                className={`rounded px-3 py-1 text-xs font-bold transition-colors ${
-                  layoutTool === "clear"
-                    ? "bg-white text-blue-900 shadow-sm"
-                    : "bg-blue-800 text-blue-100 hover:bg-blue-700"
-                }`}
-              >
-                Clear Cell
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  const filled: DeskSlot[] = slots.map((s) =>
-                    s.kind === "pupil" ? s : { kind: "empty" }
-                  );
-                  setSeatingGrid(cls.id, filled);
-                  toast.success("Filled all slots with empty desks");
-                }}
-                className="rounded bg-blue-800 border border-blue-700 px-3 py-1 text-xs font-semibold hover:bg-blue-700 text-white"
-              >
-                Fill All Desks
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditLayoutMode(false);
-                  toast.success("Custom room layout saved!");
-                }}
-                className="rounded bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1 text-xs font-bold text-white shadow-sm"
-              >
-                Done / Save Layout
-              </button>
-            </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => setEditLayoutMode(false)}
+              className="ml-2 rounded bg-emerald-600 px-3 py-1 text-xs font-bold text-white hover:bg-emerald-500"
+            >
+              Done
+            </button>
           </div>
         </div>
       )}
 
-      {/* MAIN SEATING PLAN DESK GRID */}
-      <main className="mx-auto max-w-7xl px-4 py-6">
-        <div className="mb-4 flex items-center justify-center">
-          <div className="w-64 rounded-md border border-dashed border-border bg-card/60 py-1 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground shadow-2xs">
-            Teacher Desk / Whiteboard
-          </div>
+      {/* WHITEBOARD / FRONT OF CLASS */}
+      <div className="mx-auto max-w-2xl py-3 w-full px-4">
+        <div className="rounded-lg border-2 border-dashed border-border/80 bg-background/80 py-1.5 text-center text-xs font-bold tracking-wider text-muted-foreground uppercase shadow-2xs">
+          Whiteboard / Front of Classroom
         </div>
+      </div>
 
-        <div
-          className="grid gap-3"
-          style={{
-            gridTemplateColumns: `repeat(${cls.cols}, minmax(0, 1fr))`,
-          }}
-        >
+      {/* MAIN SEATING GRID */}
+      <main className="flex-1 overflow-auto p-4 sm:p-6">
+        <div className="mx-auto max-w-7xl grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-3">
           {slots.map((slot, index) => {
-            const p = slot.kind === "pupil" ? pupilById.get(slot.pupilId) ?? null : null;
-            const isMultiSelected = selectedDeskIndices.has(index);
-            const isRandomHighlighted = randomHighlightedPupilId !== null && p?.id === randomHighlightedPupilId;
-            const isSwapFirst = swapFirstIndex === index;
-
             if (slot.kind === "aisle") {
               return (
                 <div
                   key={index}
                   onClick={() => handleDeskClick(index)}
-                  className={`h-24 rounded-lg flex items-center justify-center transition-all ${
+                  className={`min-h-[110px] rounded-lg border border-dashed transition-all flex items-center justify-center ${
                     editLayoutMode
-                      ? "border-2 border-dashed border-blue-400 bg-blue-50/20 dark:bg-blue-950/20 cursor-pointer hover:bg-blue-100/40"
-                      : "opacity-25 pointer-events-none"
+                      ? "border-blue-400 bg-blue-50/20 hover:bg-blue-100/40 cursor-pointer"
+                      : "border-transparent bg-transparent"
                   }`}
-                  title={editLayoutMode ? "Click to place desk here" : "Aisle / Walkway"}
                 >
                   {editLayoutMode && (
-                    <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 flex items-center gap-1">
-                      <Footprints className="h-3 w-3" /> Aisle
-                    </span>
+                    <span className="text-[10px] text-blue-400 font-bold">Aisle</span>
                   )}
                 </div>
               );
@@ -873,81 +790,79 @@ function ClassSeatingPlanPage() {
                 <div
                   key={index}
                   onClick={() => handleDeskClick(index)}
-                  className={`h-24 rounded-lg border-2 border-dashed flex flex-col items-center justify-center p-2 text-center transition-all cursor-pointer ${
+                  className={`min-h-[110px] rounded-lg border-2 border-dashed transition-all flex flex-col items-center justify-center p-2 text-center ${
                     editLayoutMode
-                      ? "border-blue-500 bg-blue-50/30 dark:bg-blue-950/30 hover:bg-blue-100/50"
-                      : "border-border/80 bg-card/40 hover:border-primary/50 hover:bg-card/70"
+                      ? "border-blue-400 bg-blue-50/30 hover:bg-blue-100/50 cursor-pointer"
+                      : "border-border/80 bg-card/40 hover:bg-muted/40 cursor-pointer"
                   }`}
-                  title={editLayoutMode ? "Click to modify desk shape" : "Empty Desk"}
                 >
-                  <span className="text-xs font-semibold text-muted-foreground">Empty Desk</span>
-                  <span className="text-[10px] text-muted-foreground/70">
-                    {editLayoutMode ? "Click to edit" : "Slot ready"}
+                  <span className="text-xs font-bold text-muted-foreground/60">Empty Desk</span>
+                  <span className="text-[10px] text-muted-foreground/40 mt-1">
+                    {editLayoutMode ? "Click to change" : "Drag or assign pupil"}
                   </span>
                 </div>
               );
             }
 
+            const p = pupilById.get(slot.pupilId);
             if (!p) return null;
+
+            const isSelected = selectedDeskIndices.has(index);
+            const isRandomPick = randomHighlightedPupilId === p.id;
+            const isSwapFirst = swapFirstIndex === index;
 
             return (
               <div
                 key={index}
                 onClick={() => handleDeskClick(index)}
-                className={`relative h-24 rounded-lg border p-2 flex flex-col justify-between transition-all cursor-pointer select-none shadow-2xs ${
-                  isMultiSelected
-                    ? "ring-4 ring-red-600 bg-red-50 dark:bg-red-950/40 border-red-500"
-                    : isRandomHighlighted
-                    ? "ring-4 ring-amber-500 bg-amber-50 dark:bg-amber-950/40 border-amber-400 animate-pulse"
+                className={`relative min-h-[110px] rounded-xl border p-2.5 shadow-2xs transition-all flex flex-col justify-between cursor-pointer select-none bg-card hover:shadow-md ${
+                  isSelected
+                    ? "border-red-600 ring-2 ring-red-600 shadow-md"
+                    : isRandomPick
+                    ? "border-amber-500 ring-2 ring-amber-500 bg-amber-50/20 shadow-md"
                     : isSwapFirst
-                    ? "ring-2 ring-primary bg-primary/10 border-primary"
-                    : "bg-card dark:bg-card border-border hover:border-primary/50 text-foreground shadow-xs hover:shadow-md"
+                    ? "border-primary ring-2 ring-primary bg-primary/10 shadow-md"
+                    : "border-border hover:border-primary/50"
                 }`}
               >
                 <div className="flex items-start justify-between gap-1.5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    {showPhotos && <PupilAvatar pupil={p} size="sm" />}
-                    <div className="min-w-0">
-                      <div className="font-bold text-xs truncate text-foreground leading-tight">
-                        {p.firstName} {p.lastName}
-                      </div>
-                      {showTarget && (
-                        <div className="text-[10px] text-muted-foreground">Target: 7+</div>
-                      )}
-                    </div>
+                  <PupilAvatar pupil={p} size="sm" />
+                  <div className="text-right">
+                    <span
+                      className={`inline-flex items-center justify-center rounded-full px-1.5 py-0.2 text-[10px] font-extrabold ${
+                        p.behaviourScore >= 0
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                          : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
+                      }`}
+                    >
+                      {p.behaviourScore >= 0 ? `+${p.behaviourScore}` : p.behaviourScore}
+                    </span>
                   </div>
+                </div>
 
-                  {showScores && (
-                    <div className="flex items-center gap-1 text-[11px] font-extrabold shrink-0">
-                      <span className="rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 px-1 py-0.2">
-                        +{p.positivePoints}
-                      </span>
-                      <span className="rounded bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 px-1 py-0.2">
-                        -{p.negativePoints}
-                      </span>
-                    </div>
-                  )}
+                <div className="my-1.5">
+                  <div className="text-xs font-bold text-foreground leading-tight truncate">
+                    {p.firstName} {p.lastName}
+                  </div>
+                  <div className="text-[10px] text-muted-foreground mt-0.5 truncate">
+                    {p.formGroup}
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1 text-[10px] font-bold">
-                  {showSEN && p.sen && (
+                  {p.sen && (
                     <span className="rounded bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 px-1">
                       SEN
                     </span>
                   )}
-                  {showFSM && p.fsm && (
+                  {p.fsm && (
                     <span className="rounded bg-blue-500/10 text-blue-600 border border-blue-500/20 px-1">
                       PP
                     </span>
                   )}
-                  {showEAL && p.eal && (
+                  {p.eal && (
                     <span className="rounded bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/20 px-1">
                       EAL
-                    </span>
-                  )}
-                  {showOnReport && (p as { statusFlags?: string[] }).statusFlags?.includes("on_report") && (
-                    <span className="rounded bg-orange-500/10 text-orange-700 dark:text-orange-400 border border-orange-500/20 px-1">
-                      REPORT
                     </span>
                   )}
                 </div>
@@ -957,17 +872,20 @@ function ClassSeatingPlanPage() {
         </div>
       </main>
 
-      {/* MULTI-AWARD BEHAVIOUR PICKER MODAL */}
+      {/* MULTI-AWARD BEHAVIOUR PICKER MODAL (CENTERED) */}
       {multiAwardPickerOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-150">
           <div className="w-full max-w-2xl rounded-xl bg-background border border-border shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
             <div className="bg-[#ff8c00] text-white px-5 py-3 flex items-center justify-between">
               <span className="font-bold text-sm">
-                Choose Behaviour Award ({selectedDeskIndices.size} Pupils Selected)
+                Choose Behaviour Award ({activeIncidentPupils.length} Pupil{activeIncidentPupils.length === 1 ? "" : "s"} Selected)
               </span>
               <button
                 type="button"
-                onClick={() => setMultiAwardPickerOpen(false)}
+                onClick={() => {
+                  setMultiAwardPickerOpen(false);
+                  setSinglePupilForIncident(null);
+                }}
                 className="rounded p-1 hover:bg-white/20 transition-colors"
               >
                 <X className="h-4 w-4" />
@@ -1031,11 +949,10 @@ function ClassSeatingPlanPage() {
         </div>
       )}
 
-      {/* "ADD DETAILS TO THE INCIDENT" MODAL (Centered for both sidebar & multi-award) */}
+      {/* INCIDENT DETAILS / NOTE MODAL (CENTERED) */}
       {incidentDetailsOpen && pendingIncidentBehaviour && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-150">
           <div className="w-full max-w-lg rounded-xl bg-background border border-border shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150">
-            {/* Blue Header Bar */}
             <div className="bg-[#007bff] text-white px-5 py-3 flex items-center justify-between">
               <span className="font-bold text-sm">Add details to the incident</span>
               <button
@@ -1051,7 +968,6 @@ function ClassSeatingPlanPage() {
             </div>
 
             <div className="p-5 space-y-4">
-              {/* Summary of award and pupils */}
               <div className="text-xs font-semibold text-foreground bg-muted/40 p-3 rounded-lg border border-border/60">
                 <span
                   className={
@@ -1117,7 +1033,6 @@ function ClassSeatingPlanPage() {
                 />
               </div>
 
-              {/* Action Buttons */}
               <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-border">
                 <button
                   type="button"
@@ -1129,14 +1044,14 @@ function ClassSeatingPlanPage() {
                 <button
                   type="button"
                   onClick={handleSaveAndContinueIncident}
-                  className="rounded bg-[#007bff] hover:bg-[#0069d9] px-4 py-2 text-xs font-bold text-white transition-colors shadow-xs"
+                  className="rounded bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-bold text-white transition-colors shadow-xs"
                 >
                   Save & continue
                 </button>
                 <button
                   type="button"
                   onClick={handleReferIncident}
-                  className="rounded border border-input bg-background hover:bg-muted px-4 py-2 text-xs font-bold text-foreground transition-colors"
+                  className="rounded bg-amber-500 hover:bg-amber-600 px-4 py-2 text-xs font-bold text-white transition-colors shadow-xs"
                 >
                   Refer incident
                 </button>
@@ -1146,75 +1061,70 @@ function ClassSeatingPlanPage() {
         </div>
       )}
 
-      {/* UNSEATED PUPILS DRAWER */}
+      {/* UNSEATED PUPILS TRAY */}
       {unseatedDrawerOpen && (
-        <div className="fixed inset-y-0 right-0 z-50 w-80 bg-background border-l border-border shadow-2xl flex flex-col p-4 animate-in slide-in-from-right duration-200">
-          <div className="flex items-center justify-between pb-3 border-b border-border mb-3">
-            <h2 className="font-bold text-sm text-foreground flex items-center gap-2">
+        <div className="border-t border-border bg-card p-4 shadow-inner">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 mb-3">
+            <div className="flex items-center gap-2">
               <Users className="h-4 w-4 text-primary" />
-              Unseated Pupils ({unseatedPupils.length})
-            </h2>
-            <button
-              type="button"
-              onClick={() => setUnseatedDrawerOpen(false)}
-              className="rounded p-1 hover:bg-muted text-muted-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="flex-1 overflow-y-auto space-y-2 pr-1">
-            {unseatedPupils.length === 0 ? (
-              <p className="text-xs text-muted-foreground text-center py-8">
-                All pupils have been seated in desks.
-              </p>
-            ) : (
-              unseatedPupils.map((pupil) => (
-                <div
-                  key={pupil.id}
-                  className="flex items-center justify-between p-2 rounded-lg border border-border bg-card text-xs hover:border-primary/50 transition-colors"
+              <span className="text-xs font-bold">
+                Unseated Pupils ({unseatedPupils.length})
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {unseatedPupils.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleAutoSeatAll}
+                  className="rounded bg-primary px-3 py-1 text-xs font-bold text-primary-foreground hover:bg-primary/90"
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <PupilAvatar pupil={pupil} size="sm" />
-                    <span className="font-bold text-foreground truncate">
-                      {pupil.firstName} {pupil.lastName}
-                    </span>
-                  </div>
-                  <span className="text-[10px] text-muted-foreground font-semibold">Form {pupil.form}</span>
-                </div>
-              ))
-            )}
+                  Auto-Seat All
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setUnseatedDrawerOpen(false)}
+                className="rounded border border-border p-1 hover:bg-muted"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
-          {unseatedPupils.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                let emptyIndex = 0;
-                const updated = [...slots];
-                unseatedPupils.forEach((p) => {
-                  while (emptyIndex < updated.length && updated[emptyIndex]?.kind !== "empty") {
-                    emptyIndex++;
-                  }
-                  if (emptyIndex < updated.length) {
-                    updated[emptyIndex] = { kind: "pupil", pupilId: p.id };
-                    emptyIndex++;
-                  }
-                });
-                setSeatingGrid(cls.id, updated);
-                toast.success("All pupils automatically placed into open desks");
-                setUnseatedDrawerOpen(false);
-              }}
-              className="w-full rounded bg-slate-900 py-2 text-xs font-bold text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 mt-3"
-            >
-              Auto-Seat All
-            </button>
+          {unseatedPupils.length === 0 ? (
+            <div className="text-center py-4 text-xs text-muted-foreground font-semibold">
+              All enrolled pupils are currently seated in this room.
+            </div>
+          ) : (
+            <div className="mx-auto max-w-7xl flex flex-wrap gap-2 overflow-x-auto pb-1">
+              {unseatedPupils.map((pupil) => (
+                <button
+                  key={pupil.id}
+                  type="button"
+                  onClick={() => {
+                    const firstEmpty = slots.findIndex((s) => s.kind === "empty");
+                    if (firstEmpty !== -1) {
+                      const updated = [...slots];
+                      updated[firstEmpty] = { kind: "pupil", pupilId: pupil.id };
+                      setSeatingGrid(cls.id, updated);
+                      toast.success(`Seated ${pupil.firstName} onto desk ${firstEmpty + 1}`);
+                    } else {
+                      toast.error("No empty desks available. Switch to Edit Tables to add one.");
+                    }
+                  }}
+                  className="flex items-center gap-2 rounded-lg border border-border bg-background p-2 text-xs font-bold text-foreground hover:border-primary hover:bg-muted transition-all"
+                >
+                  <PupilAvatar pupil={pupil} size="xs" />
+                  <span>{pupil.firstName} {pupil.lastName}</span>
+                </button>
+              ))}
+            </div>
           )}
         </div>
       )}
 
-      {/* QUICK PUPIL SIDEBAR */}
-      {quickPupil && (
+      {/* QUICK PUPIL SIDEBAR (AUTOMATICALLY DISMISSED WHEN NOTES DIALOG IS ACTIVE) */}
+      {quickPupil && !incidentDetailsOpen && (
         <div className="fixed inset-y-0 right-0 z-50 w-full sm:w-[500px] md:w-[560px] bg-background border-l border-border shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-right duration-200">
           <div className="bg-[#17a2b8] text-white px-4 py-3 flex items-center justify-between">
             <span className="font-bold text-sm tracking-wide">PUPIL BEHAVIOUR & PASTORAL</span>
@@ -1227,7 +1137,6 @@ function ClassSeatingPlanPage() {
             </button>
           </div>
 
-          {/* Pupil Header with Circles */}
           <div className="p-4 bg-muted/20 border-b border-border flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <PupilAvatar pupil={quickPupil} size="md" />
@@ -1238,264 +1147,101 @@ function ClassSeatingPlanPage() {
                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
                   <span>Year {quickPupil.year}</span>
                   <span>·</span>
-                  <span>Form {quickPupil.form}</span>
-                  {quickPupil.sen && <span className="font-semibold text-amber-600">SEN</span>}
-                  {quickPupil.fsm && <span className="font-semibold text-blue-600">PP</span>}
-                  {(quickPupil as { statusFlags?: string[] }).statusFlags?.includes("on_report") && (
-                    <span className="font-bold text-orange-600">ON REPORT</span>
-                  )}
+                  <span>{quickPupil.formGroup}</span>
+                  <span>·</span>
+                  <span className="font-semibold text-foreground">
+                    {quickPupil.attendancePercent}% attendance
+                  </span>
                 </div>
               </div>
             </div>
 
-            {/* Circular behaviour points badges */}
-            <div className="flex flex-col items-center gap-1">
-              <div
-                className="w-8 h-8 rounded-full bg-emerald-500 text-white font-black text-xs flex items-center justify-center shadow-xs"
-                title="Positive Points"
-              >
-                {quickPupil.positivePoints}
+            <div className="flex items-center gap-2">
+              <div className="flex flex-col items-center justify-center w-11 h-11 rounded-full border-2 border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 font-extrabold text-sm shadow-2xs">
+                +{quickPupil.positivePoints}
               </div>
-              <div
-                className="w-8 h-8 rounded-full bg-rose-500 text-white font-black text-xs flex items-center justify-center shadow-xs"
-                title="Negative Points"
-              >
+              <div className="flex flex-col items-center justify-center w-11 h-11 rounded-full border-2 border-rose-500 bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 font-extrabold text-sm shadow-2xs">
                 -{quickPupil.negativePoints}
               </div>
             </div>
           </div>
 
-          {/* Drawer Navigation Tabs */}
-          <div className="flex border-b border-border bg-card text-xs font-bold overflow-x-auto">
-            <button
-              type="button"
-              onClick={() => setSidebarTab("positive")}
-              className={`px-4 py-2.5 transition-colors border-b-2 shrink-0 ${
-                sidebarTab === "positive"
-                  ? "border-[#28a745] text-[#28a745] bg-background"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Positive
-            </button>
-            <button
-              type="button"
-              onClick={() => setSidebarTab("negative")}
-              className={`px-4 py-2.5 transition-colors border-b-2 shrink-0 ${
-                sidebarTab === "negative"
-                  ? "border-[#e83e8c] text-[#e83e8c] bg-background"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Negative
-            </button>
-            <button
-              type="button"
-              onClick={() => setSidebarTab("wellbeing")}
-              className={`px-4 py-2.5 transition-colors border-b-2 shrink-0 ${
-                sidebarTab === "wellbeing"
-                  ? "border-[#17a2b8] text-[#17a2b8] bg-background"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Wellbeing
-            </button>
-            <button
-              type="button"
-              onClick={() => setSidebarTab("safeguarding")}
-              className={`px-4 py-2.5 transition-colors border-b-2 shrink-0 ${
-                sidebarTab === "safeguarding"
-                  ? "border-[#ff4757] text-[#ff4757] bg-background"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Safeguarding
-            </button>
-            <button
-              type="button"
-              onClick={() => setSidebarTab("report")}
-              className={`px-4 py-2.5 transition-colors border-b-2 shrink-0 ${
-                sidebarTab === "report"
-                  ? "border-amber-600 text-amber-600 bg-background"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              On-Report
-            </button>
+          <div className="flex border-b border-border bg-muted/40 px-2 overflow-x-auto text-xs font-bold">
+            {(
+              [
+                { id: "positive", label: "Positive" },
+                { id: "negative", label: "Negative" },
+                { id: "other", label: "Other" },
+                { id: "safeguarding", label: "Safeguarding" },
+                { id: "report", label: "On-Report" },
+                { id: "notes", label: "History" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSidebarTab(tab.id)}
+                className={`py-2.5 px-3 border-b-2 transition-all whitespace-nowrap ${
+                  sidebarTab === tab.id
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {sidebarTab === "positive" && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-2">
-                  {positiveBehaviours.map((beh) => (
-                    <button
-                      key={beh.id}
-                      type="button"
-                      onClick={() => handleQuickAward(beh.id)}
-                      className="flex items-center gap-2 p-2.5 rounded-lg border border-border bg-card hover:bg-emerald-50 dark:hover:bg-emerald-950/30 hover:border-emerald-300 transition-all text-left group"
-                    >
-                      <BehaviourIcon icon={beh.icon} className="h-5 w-5 text-emerald-600 shrink-0" />
-                      <div className="min-w-0">
-                        <div className="font-bold text-xs text-foreground group-hover:text-emerald-700 dark:group-hover:text-emerald-300 truncate">
-                          {beh.label}
-                        </div>
-                        <div className="text-[10px] text-muted-foreground font-semibold">
-                          +{beh.points} pt
-                        </div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-
-                {/* Chronological Activity Feed */}
-                <div className="pt-3 border-t border-border">
-                  <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
-                    Pupil Activity Feed (This Class)
-                  </h4>
-                  {pupilClassEvents.length === 0 ? (
-                    <p className="text-xs text-muted-foreground py-2 italic">
-                      No behaviours awarded yet in this class.
-                    </p>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {pupilClassEvents.map((ev) => {
-                        const timeStr = new Date(ev.timestamp).toLocaleTimeString([], {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        });
-                        return (
-                          <div
-                            key={ev.id}
-                            className="flex items-center justify-between gap-2 p-2 rounded-md bg-muted/40 border border-border/80 text-xs"
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span
-                                className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold shrink-0 ${
-                                  ev.polarity === "positive"
-                                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                                    : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
-                                }`}
-                              >
-                                {ev.polarity === "positive" ? `+${ev.points}` : `-${Math.abs(ev.points)}`}
-                              </span>
-                              <div className="min-w-0">
-                                <span className="font-bold text-foreground">{ev.behaviourLabel}</span>
-                                <span className="text-[10px] text-muted-foreground ml-1.5">
-                                  {ev.teacher} · {ev.room || cls.room} · {timeStr}
-                                </span>
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await deleteEvent(ev.id);
-                                toast.success("Behaviour award deleted");
-                              }}
-                              className="p-1 rounded text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                              title="Delete award"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        );
-                      })}
+              <div className="grid grid-cols-2 gap-2">
+                {positiveBehaviours.map((beh) => (
+                  <button
+                    key={beh.id}
+                    type="button"
+                    onClick={() => handleQuickAward(beh.id)}
+                    className="flex items-center gap-2 p-2.5 rounded-lg border border-border bg-card hover:bg-emerald-50 hover:border-emerald-300 dark:hover:bg-emerald-950/30 transition-all text-left"
+                  >
+                    <BehaviourIcon icon={beh.icon} className="h-5 w-5 text-emerald-600 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="font-bold text-xs text-foreground truncate">{beh.label}</div>
+                      <div className="text-[10px] text-emerald-600 font-bold">+{beh.points} point</div>
                     </div>
-                  )}
-                </div>
+                  </button>
+                ))}
               </div>
             )}
 
             {sidebarTab === "negative" && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-2">
-                  {negativeBehaviours.map((beh) => (
-                    <button
-                      key={beh.id}
-                      type="button"
-                      onClick={() => handleQuickAward(beh.id)}
-                      className="flex items-center gap-2 p-2.5 rounded-lg border border-border bg-card hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:border-rose-300 transition-all text-left group"
-                    >
-                      <BehaviourIcon icon={beh.icon} className="h-5 w-5 text-rose-600 shrink-0" />
-                      <div className="min-w-0">
-                        <div className="font-bold text-xs text-foreground group-hover:text-rose-700 dark:group-hover:text-rose-300 truncate">
-                          {beh.label}
-                        </div>
-                        <div className="text-[10px] text-muted-foreground font-semibold">
-                          {beh.points} pt
-                        </div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-
-                {/* Chronological Activity Feed */}
-                <div className="pt-3 border-t border-border">
-                  <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
-                    Pupil Activity Feed (This Class)
-                  </h4>
-                  {pupilClassEvents.length === 0 ? (
-                    <p className="text-xs text-muted-foreground py-2 italic">
-                      No behaviours awarded yet in this class.
-                    </p>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {pupilClassEvents.map((ev) => {
-                        const timeStr = new Date(ev.timestamp).toLocaleTimeString([], {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        });
-                        return (
-                          <div
-                            key={ev.id}
-                            className="flex items-center justify-between gap-2 p-2 rounded-md bg-muted/40 border border-border/80 text-xs"
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span
-                                className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold shrink-0 ${
-                                  ev.polarity === "positive"
-                                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                                    : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
-                                }`}
-                              >
-                                {ev.polarity === "positive" ? `+${ev.points}` : `-${Math.abs(ev.points)}`}
-                              </span>
-                              <div className="min-w-0">
-                                <span className="font-bold text-foreground">{ev.behaviourLabel}</span>
-                                <span className="text-[10px] text-muted-foreground ml-1.5">
-                                  {ev.teacher} · {ev.room || cls.room} · {timeStr}
-                                </span>
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await deleteEvent(ev.id);
-                                toast.success("Behaviour award deleted");
-                              }}
-                              className="p-1 rounded text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                              title="Delete award"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        );
-                      })}
+              <div className="grid grid-cols-2 gap-2">
+                {negativeBehaviours.map((beh) => (
+                  <button
+                    key={beh.id}
+                    type="button"
+                    onClick={() => handleQuickAward(beh.id)}
+                    className="flex items-center gap-2 p-2.5 rounded-lg border border-border bg-card hover:bg-rose-50 hover:border-rose-300 dark:hover:bg-rose-950/30 transition-all text-left"
+                  >
+                    <BehaviourIcon icon={beh.icon} className="h-5 w-5 text-rose-600 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="font-bold text-xs text-foreground truncate">{beh.label}</div>
+                      <div className="text-[10px] text-rose-600 font-bold">{beh.points} point</div>
                     </div>
-                  )}
-                </div>
+                  </button>
+                ))}
               </div>
             )}
 
-            {sidebarTab === "wellbeing" && (
+            {sidebarTab === "other" && (
               <div className="space-y-3">
                 <div className="rounded-lg border border-border bg-card p-3">
-                  <div className="text-xs font-bold text-foreground mb-2">Today's Mood Check</div>
-                  <div className="flex items-center justify-between gap-1">
+                  <div className="text-xs font-bold text-foreground mb-2">
+                    How is {quickPupil.firstName} feeling today?
+                  </div>
+                  <div className="grid grid-cols-5 gap-1.5">
                     {[
-                      { val: 1, icon: Frown, label: "Very Low", color: "text-rose-500" },
-                      { val: 2, icon: Frown, label: "Low", color: "text-orange-500" },
-                      { val: 3, icon: Meh, label: "Neutral", color: "text-amber-500" },
+                      { val: 1, icon: Frown, label: "Low", color: "text-red-500" },
+                      { val: 2, icon: Meh, label: "Struggling", color: "text-amber-500" },
+                      { val: 3, icon: Meh, label: "Okay", color: "text-yellow-500" },
                       { val: 4, icon: Smile, label: "Good", color: "text-emerald-500" },
                       { val: 5, icon: Smile, label: "Great", color: "text-green-600" },
                     ].map((m) => {
@@ -1578,78 +1324,108 @@ function ClassSeatingPlanPage() {
                     onClick={() => setFullReportModalPupil(quickPupil)}
                     className="text-[11px] font-bold text-primary underline"
                   >
-                    Open 5-Day Card
+                    View 5-Day Card
                   </button>
                 </div>
 
-                <div className="space-y-1.5 text-xs">
-                  <div className="rounded border border-amber-200 dark:border-amber-900/60 bg-amber-50/60 dark:bg-amber-950/20 p-2 font-medium">
-                    1. Arrive to lesson within 3 minutes of bell
-                  </div>
-                  <div className="rounded border border-amber-200 dark:border-amber-900/60 bg-amber-50/60 dark:bg-amber-950/20 p-2 font-medium">
-                    2. Maintain focus and complete classwork
-                  </div>
-                  <div className="rounded border border-amber-200 dark:border-amber-900/60 bg-amber-50/60 dark:bg-amber-950/20 p-2 font-medium">
-                    3. Respect teacher and peer instructions
-                  </div>
+                <div className="rounded-lg border border-amber-200 bg-amber-50/50 dark:border-amber-900 dark:bg-amber-950/20 p-3 space-y-1.5 text-xs">
+                  <div className="font-bold text-foreground">Target 1: Arrive equipped & on time</div>
+                  <div className="font-bold text-foreground">Target 2: Complete class tasks without disruption</div>
                 </div>
 
-                <div className="pt-2 border-t border-border">
+                <div>
                   <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1">
-                    Sign Off Lesson Status:
+                    Period Sign-Off:
                   </label>
-                  <div className="grid grid-cols-3 gap-1.5 mb-2">
-                    <button
-                      type="button"
-                      onClick={() => setReportStatus("met")}
-                      className={`py-1.5 rounded text-xs font-bold border transition-colors ${
-                        reportStatus === "met"
-                          ? "bg-emerald-600 text-white border-emerald-600"
-                          : "border-border hover:bg-muted"
-                      }`}
-                    >
-                      ✓ Met
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setReportStatus("partially_met")}
-                      className={`py-1.5 rounded text-xs font-bold border transition-colors ${
-                        reportStatus === "partially_met"
-                          ? "bg-amber-600 text-white border-amber-600"
-                          : "border-border hover:bg-muted"
-                      }`}
-                    >
-                      ~ Partial
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setReportStatus("not_met")}
-                      className={`py-1.5 rounded text-xs font-bold border transition-colors ${
-                        reportStatus === "not_met"
-                          ? "bg-rose-600 text-white border-rose-600"
-                          : "border-border hover:bg-muted"
-                      }`}
-                    >
-                      ✕ Not Met
-                    </button>
-                  </div>
+                  <select
+                    value={reportPeriod}
+                    onChange={(e) => setReportPeriod(e.target.value as any)}
+                    className="w-full rounded border border-input bg-background px-2 py-1.5 text-xs"
+                  >
+                    <option value="Period 1">Period 1</option>
+                    <option value="Period 2">Period 2</option>
+                    <option value="Period 3">Period 3</option>
+                    <option value="Period 4">Period 4</option>
+                    <option value="Period 5">Period 5</option>
+                  </select>
+                </div>
 
+                <div>
+                  <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1">
+                    Lesson Comment:
+                  </label>
                   <input
                     type="text"
-                    value={reportComment}
-                    onChange={(e) => setReportComment(e.target.value)}
-                    placeholder="Lesson feedback / comment..."
-                    className="w-full rounded border border-input bg-background px-2.5 py-1.5 text-xs mb-2"
+                    value={reportFeedback}
+                    onChange={(e) => setReportFeedback(e.target.value)}
+                    className="w-full rounded border border-input bg-background px-2.5 py-1.5 text-xs"
                   />
-
-                  <button
-                    type="button"
-                    onClick={handleSignOffReport}
-                    className="w-full rounded-lg bg-amber-600 py-2 text-xs font-bold text-white hover:bg-amber-700"
-                  >
-                    Sign Off Lesson
-                  </button>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={handleSignOffReport}
+                  className="w-full rounded-lg bg-emerald-600 py-2 text-xs font-bold text-white hover:bg-emerald-700 shadow-2xs"
+                >
+                  Sign Off Lesson On Report
+                </button>
+              </div>
+            )}
+
+            {sidebarTab === "notes" && (
+              <div className="space-y-2">
+                <div className="text-xs font-bold text-muted-foreground uppercase tracking-wide">
+                  Recent Activity in {cls.name}
+                </div>
+                {pupilEventsInClass.length === 0 ? (
+                  <div className="text-xs text-muted-foreground text-center py-6">
+                    No behaviour events logged for this pupil in {cls.name} yet.
+                  </div>
+                ) : (
+                  pupilEventsInClass.map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="rounded-lg border border-border bg-card p-2.5 text-xs flex items-start justify-between gap-2"
+                    >
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`font-bold ${
+                              ev.points >= 0 ? "text-emerald-600" : "text-rose-600"
+                            }`}
+                          >
+                            {ev.points >= 0 ? `+${ev.points}` : ev.points}
+                          </span>
+                          <span className="font-semibold text-foreground">{ev.behaviourName}</span>
+                        </div>
+                        {ev.comment && (
+                          <div className="text-muted-foreground mt-0.5 text-[11px] italic">
+                            "{ev.comment}"
+                          </div>
+                        )}
+                        <div className="text-[10px] text-muted-foreground/70 mt-1">
+                          {new Date(ev.timestamp).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}{" "}
+                          by {ev.recordedByName}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          deleteEvent(ev.id);
+                          toast.success("Behaviour event removed");
+                        }}
+                        className="text-muted-foreground hover:text-rose-600 p-1"
+                        title="Delete this event"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))
+                )}
               </div>
             )}
           </div>
@@ -1667,28 +1443,24 @@ function ClassSeatingPlanPage() {
       <DetentionDialog
         open={detentionDialogOpen}
         onOpenChange={setDetentionDialogOpen}
-        pupilIds={modalPupilIds.length > 0 ? modalPupilIds : quickPupil ? [quickPupil.id] : []}
+        preselectedPupilId={quickPupilId ?? undefined}
       />
 
       <EndClassReportDialog
         open={endClassReportOpen}
-        onOpenChange={(open) => {
-          setEndClassReportOpen(open);
-          if (!open) {
-            navigate({ to: "/classes" });
-          }
-        }}
+        onOpenChange={setEndClassReportOpen}
         classId={cls.id}
-        classNameText={cls.name}
+        onClose={() => navigate({ to: "/classes" })}
       />
 
       <RearrangePupilsDialog
         open={rearrangeOpen}
         onOpenChange={setRearrangeOpen}
-        onOptimise={() => {
-          const res = optimiseSeatingForBehaviour(slots, cls.cols, pupilById);
-          setSeatingGrid(cls.id, res.slots);
-          toast.success("Seating rearranged for behaviour");
+        classId={cls.id}
+        onOptimise={(criterias) => {
+          const reordered = rearrangeSeatingByData(slots, pupils, criterias);
+          setSeatingGrid(cls.id, reordered);
+          toast.success("Classroom seating rearranged by data criteria");
         }}
       />
 
@@ -1706,3 +1478,4 @@ function ClassSeatingPlanPage() {
     </div>
   );
 }
+
