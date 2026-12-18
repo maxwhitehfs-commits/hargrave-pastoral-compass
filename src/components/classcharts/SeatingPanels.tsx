@@ -257,13 +257,15 @@ export function EndClassReportDialog({
     return cls.pupilIds.map((id, index) => {
       const pupil = pupilById.get(id);
       const pupilEvents = events.filter((e) => e.pupilId === id);
-      const realPos = pupilEvents
-        .filter((e) => e.type === "positive" || e.polarity === "positive")
-        .reduce((sum, e) => sum + (e.score || e.points || 1), 0);
+           const realPos = pupilEvents
+        .filter((e) => e.polarity === "positive")
+        .reduce((sum, e) => sum + (e.points || 1), 0);
       const realNeg = Math.abs(
         pupilEvents
-          .filter((e) => e.type === "negative" || e.polarity === "negative")
-          .reduce((sum, e) => sum + (e.score || e.points || -1), 0)
+          .filter((e) => e.polarity === "negative")
+          .reduce((sum, e) => sum + (e.points || -1), 0)
+      );
+
       );
 
       // Realistic values for presentation matching image-8
