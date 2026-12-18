@@ -67,8 +67,8 @@ function ClassDetailView() {
     behaviourTypes,
     awardBehaviour,
     events,
-    deleteBehaviourEvent,
-    addPupilNote,
+    deleteEvent,
+    addNote,
     getSeatingGrid,
     setSeatingGrid,
   } = useClassCharts();
@@ -119,7 +119,7 @@ function ClassDetailView() {
   };
 
   const seatedPupilIds = useMemo(() => {
-    return new Set(slots.filter((s: any) => s.type === "pupil").map((s: any) => s.pupilId));
+    return new Set(slots.filter((s: any) => s.kind === "pupil" || s.type === "pupil").map((s: any) => s.pupilId));
   }, [slots]);
 
   const unseatedPupils = useMemo(() => {
@@ -164,22 +164,15 @@ function ClassDetailView() {
 
   const handleSaveAndCloseIncident = () => {
     if (!pendingBehaviour) return;
-    activeIncidentPupils.forEach((p) => {
+    if (cls) {
       awardBehaviour({
-        pupilId: p.id,
-        classId: cls.id,
-        classCode: cls.code,
-        room: cls.room,
-        teacher: cls.teacher,
+        pupilIds: activeIncidentPupils.map((p) => p.id),
         behaviourId: pendingBehaviour.id,
-        behaviourLabel: pendingBehaviour.label || pendingBehaviour.name,
-        polarity: pendingBehaviour.polarity,
-        points: pendingBehaviour.points,
-        isDetention: Boolean(pendingBehaviour.triggersDetention),
+        classId: cls.id,
         comment: incidentNote || undefined,
       });
-    });
-    toast.success(`Awarded ${pendingBehaviour.label || pendingBehaviour.name} to ${activeIncidentPupils.length} pupil(s)`);
+    }
+    toast.success(`Awarded ${pendingBehaviour.label} to ${activeIncidentPupils.length} pupil(s)`);
     setIncidentDetailsOpen(false);
     setPendingBehaviour(null);
     setIncidentNote("");
@@ -191,22 +184,15 @@ function ClassDetailView() {
 
   const handleSaveAndContinueIncident = () => {
     if (!pendingBehaviour) return;
-    activeIncidentPupils.forEach((p) => {
+    if (cls) {
       awardBehaviour({
-        pupilId: p.id,
-        classId: cls.id,
-        classCode: cls.code,
-        room: cls.room,
-        teacher: cls.teacher,
+        pupilIds: activeIncidentPupils.map((p) => p.id),
         behaviourId: pendingBehaviour.id,
-        behaviourLabel: pendingBehaviour.label || pendingBehaviour.name,
-        polarity: pendingBehaviour.polarity,
-        points: pendingBehaviour.points,
-        isDetention: Boolean(pendingBehaviour.triggersDetention),
+        classId: cls.id,
         comment: incidentNote || undefined,
       });
-    });
-    toast.success(`Awarded ${pendingBehaviour.label || pendingBehaviour.name}`);
+    }
+    toast.success(`Awarded ${pendingBehaviour.label}`);
     setIncidentDetailsOpen(false);
     setPendingBehaviour(null);
     setIncidentNote("");
@@ -221,13 +207,14 @@ function ClassDetailView() {
   const handlePickRandom = () => {
     if (classPupils.length === 0) return;
     const random = classPupils[Math.floor(Math.random() * classPupils.length)];
+    if (!random) return;
     setSelectedPupilForDrawer(random);
     setAwardLayoutMode("center");
     toast.info(`Selected random pupil: ${random.firstName} ${random.lastName}`);
   };
 
   const handleAutoSeatAll = () => {
-    const availableSlots = slots.map((s: any, idx: number) => ({ s, idx })).filter(({ s }) => s.type === "empty");
+    const availableSlots = slots.map((s: any, idx: number) => ({ s, idx })).filter(({ s }) => s.kind === "empty" || s.type === "empty");
     if (availableSlots.length === 0) {
       toast.error("No empty desks available");
       return;
@@ -236,7 +223,7 @@ function ClassDetailView() {
     unseatedPupils.slice(0, availableSlots.length).forEach((p, i) => {
       const target = availableSlots[i];
       if (target) {
-        newSlots[target.idx] = { type: "pupil", pupilId: p.id };
+        newSlots[target.idx] = { kind: "pupil", pupilId: p.id };
       }
     });
     updateSlots(newSlots);
@@ -360,11 +347,11 @@ function ClassDetailView() {
       <div className="flex-1 p-6 overflow-auto">
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 max-w-7xl mx-auto">
           {slots.map((slot: any, idx: number) => {
-            if (slot.type === "aisle") {
+            if ((slot.kind === "aisle" || (slot as any).type === "aisle")) {
               return <div key={`aisle-${idx}`} className="h-28" />;
             }
 
-            if (slot.type === "empty") {
+            if ((slot.kind === "empty" || (slot as any).type === "empty")) {
               return (
                 <div
                   key={`empty-${idx}`}
@@ -405,7 +392,7 @@ function ClassDetailView() {
 
                 {/* Pupil Indicator Badges (SEN, FSM, Target) */}
                 <div className="flex items-center gap-1 text-[10px] font-bold">
-                  {pupil.sen && pupil.sen !== "None" && (
+                  {pupil.sen && (
                     <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">
                       SEN
                     </span>
@@ -427,10 +414,10 @@ function ClassDetailView() {
         </div>
       </div>
 
-      {/* 3. AWARD POLICY DRAWER OR CENTER MODAL (Matching image-7) */}
+      {/* 3. AWARD POLICY DRAWER OR CENTER MODAL */}
       {selectedPupilForDrawer && !incidentDetailsOpen && (
         awardLayoutMode === "center" ? (
-          /* CENTERED MODAL LAYOUT (Matching image-7 in the middle) */
+          /* CENTERED MODAL LAYOUT */
           <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-2xs flex items-center justify-center p-4 animate-in fade-in duration-200">
             <div className="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
               {/* Header with Avatar, Scores, Name, SEN, Notes & Close */}
@@ -489,7 +476,7 @@ function ClassDetailView() {
                 </div>
               </div>
 
-              {/* Tabs: Positive (Green) / Negative (Magenta) matching image-7 */}
+              {/* Tabs: Positive (Green) / Negative (Magenta) */}
               <div className="px-4 pt-3 border-b-2 border-[#43a047] flex items-center gap-2 bg-gray-50/50">
                 <button
                   type="button"
@@ -515,7 +502,7 @@ function ClassDetailView() {
                 </button>
               </div>
 
-              {/* Policy Icon Grid matching image-7 */}
+              {/* Policy Icon Grid */}
               <div className="p-6 overflow-y-auto flex-1 bg-gray-50/30">
                 <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3.5">
                   {behaviourTypes
@@ -541,7 +528,7 @@ function ClassDetailView() {
                           />
                         </div>
                         <span className="text-xs font-bold text-gray-800 line-clamp-2 leading-tight">
-                          {b.label || b.name}
+                          {b.label}
                         </span>
                       </button>
                     ))}
@@ -658,22 +645,22 @@ function ClassDetailView() {
                     .filter((e) => e.pupilId === selectedPupilForDrawer.id)
                     .slice(0, 15)
                     .map((e) => {
-                      const b = behaviourTypes.find((bt) => bt.id === e.behaviourTypeId || bt.id === e.behaviourId);
+                      const b = behaviourTypes.find((bt) => bt.id === e.behaviourId);
                       return (
                         <div
                           key={e.id}
                           className="rounded-lg border border-gray-200 bg-white p-2.5 flex items-center justify-between text-xs shadow-2xs"
                         >
                           <div>
-                            <p className="font-bold text-gray-900">{b?.label || b?.name || e.behaviourLabel || "Behaviour"}</p>
+                            <p className="font-bold text-gray-900">{b?.label || e.behaviourLabel || "Behaviour"}</p>
                             <p className="text-[10px] text-gray-500">
-                              {new Date(e.createdAt || e.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {e.note || e.comment || "No notes"}
+                              {new Date(e.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {e.comment || "No notes"}
                             </p>
                           </div>
                           <button
                             type="button"
                             onClick={() => {
-                              deleteBehaviourEvent(e.id);
+                              deleteEvent(e.id);
                               toast.success("Event deleted");
                             }}
                             className="text-gray-400 hover:text-red-600 p-1"
@@ -707,7 +694,7 @@ function ClassDetailView() {
                           />
                         </div>
                         <span className="text-xs font-bold text-gray-800 line-clamp-2">
-                          {b.label || b.name}
+                          {b.label}
                         </span>
                       </button>
                     ))}
@@ -735,7 +722,7 @@ function ClassDetailView() {
             {unseatedPupils.length === 0 ? (
               <p className="text-xs text-gray-500 text-center py-6">All pupils are seated.</p>
             ) : (
-              unseatedPupils.map((p) => (
+              unseatedPupils.filter(Boolean).map((p) => (
                 <div
                   key={p.id}
                   className="rounded-md border border-gray-200 bg-gray-50 p-2 flex items-center justify-between"
@@ -758,7 +745,7 @@ function ClassDetailView() {
         </div>
       )}
 
-      {/* 5. INCIDENT DETAILS DIALOG (Middle Modal from Help Guide) */}
+      {/* 5. INCIDENT DETAILS DIALOG (Middle Modal) */}
       {incidentDetailsOpen && pendingBehaviour && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4">
           <div className="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-lg overflow-hidden">
@@ -776,7 +763,7 @@ function ClassDetailView() {
               <div className="flex items-center gap-2 p-2 rounded bg-gray-50 border border-gray-200">
                 <BehaviourIcon icon={pendingBehaviour.icon} className="h-6 w-6 text-[#1e88e5]" />
                 <div>
-                  <p className="font-bold text-gray-900">{pendingBehaviour.label || pendingBehaviour.name}</p>
+                  <p className="font-bold text-gray-900">{pendingBehaviour.label}</p>
                   <p className="text-[11px] text-gray-500">
                     Awarding to {activeIncidentPupils.length} pupil(s)
                   </p>
@@ -854,11 +841,8 @@ function ClassDetailView() {
       <BehaviourAwardModal
         open={awardModalOpen}
         onOpenChange={setAwardModalOpen}
-        pupils={activeIncidentPupils}
-        classId={cls.id}
-        classCode={cls.code}
-        room={cls.room}
-        teacher={cls.teacher}
+        pupilIds={activeIncidentPupils.map((p) => p.id)}
+        classId={cls?.id}
       />
 
       <RearrangePupilsDialog
@@ -883,7 +867,7 @@ function ClassDetailView() {
       <DetentionDialog
         open={detentionDialogOpen}
         onOpenChange={setDetentionDialogOpen}
-        initialPupilId={activeIncidentPupils[0]?.id}
+        pupilIds={activeIncidentPupils.length > 0 ? [activeIncidentPupils[0].id] : []}
       />
     </div>
   );
