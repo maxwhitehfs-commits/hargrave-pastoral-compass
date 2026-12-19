@@ -10,7 +10,7 @@ export const DEFAULT_PASTORAL_STAFF = "Mr M. White";
 export const DEFAULT_PASTORAL_ROLE = "Pastoral Lead";
 
 export const DEFAULT_BEHAVIOUR_TYPES: BehaviourType[] = [
-  // Positive behaviours (matching video frame 15)
+  // Positive behaviours (matching ClassCharts standard policy)
   { id: "pos-teamwork", label: "Teamwork", polarity: "positive", points: 1, icon: "teamwork" },
   { id: "pos-progress", label: "Good progress", polarity: "positive", points: 1, icon: "progress" },
   { id: "pos-thinking", label: "Quick Thinking", polarity: "positive", points: 1, icon: "thinking" },
@@ -23,7 +23,8 @@ export const DEFAULT_BEHAVIOUR_TYPES: BehaviourType[] = [
   { id: "pos-strength", label: "Strength", polarity: "positive", points: 2, icon: "strength" },
   { id: "pos-good", label: "Good", polarity: "positive", points: 1, icon: "good" },
   { id: "pos-star", label: "Star Student", polarity: "positive", points: 3, icon: "star" },
-  // Negative behaviours (matching video frame 16)
+
+  // Negative behaviours
   { id: "neg-general", label: "General", polarity: "negative", points: -1, icon: "general" },
   { id: "neg-refusing", label: "Refusing", polarity: "negative", points: -1, icon: "refusing" },
   { id: "neg-shouting", label: "Shouting Out", polarity: "negative", points: -1, icon: "shouting" },
@@ -34,6 +35,17 @@ export const DEFAULT_BEHAVIOUR_TYPES: BehaviourType[] = [
   { id: "neg-defiance", label: "Defiance", polarity: "negative", points: -2, icon: "defiance" },
   { id: "neg-bullying", label: "Bullying", polarity: "negative", points: -5, icon: "bullying", triggersDetention: true },
   { id: "neg-detention", label: "Detention", polarity: "negative", points: -1, icon: "detention", triggersDetention: true },
+
+  // 0-Point Logs & Safeguarding Concerns ("neutral")
+  // 1) Standard pastoral logs that remain in ClassCharts only:
+  { id: "log-meeting", label: "Meeting Log", polarity: "neutral", points: 0, icon: "teamwork" },
+  { id: "log-oncall", label: "On Call Needed", polarity: "neutral", points: 0, icon: "shouting" },
+  { id: "log-parent", label: "Parent Contact", polarity: "neutral", points: 0, icon: "caring" },
+  { id: "log-uniform", label: "Uniform / Equipment Log", polarity: "neutral", points: 0, icon: "general" },
+
+  // 2) Safeguarding concerns that forward directly to MyConcern:
+  { id: "safe-concern", label: "Safeguarding Concern", polarity: "neutral", points: 0, icon: "bullying" },
+  { id: "safe-mash", label: "DSL / Child Protection Alert", polarity: "neutral", points: 0, icon: "detention" },
 ];
 
 export const DEFAULT_DATA_FIELDS: DataFieldConfig[] = [
