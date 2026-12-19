@@ -68,7 +68,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400&display=swap" },
       { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "/favicon.ico", type: "image/x-icon" },
     ],
   }),
   shellComponent: RootShell,
@@ -103,35 +103,10 @@ function AppFrame() {
   );
 }
 
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const { currentStaff, authLoading } = useAuth();
-  const isPublicAccountPage = pathname === "/" || pathname === "/auth" || pathname === "/reset-password";
-  const showNavigation = !isPublicAccountPage && Boolean(currentStaff);
-
-  return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
-      {showNavigation && <TopNavBar />}
-      <div className="flex-1">
-        {!isPublicAccountPage && authLoading ? (
-          <div className="flex min-h-[60vh] items-center justify-center text-sm text-muted-foreground">Loading your staff account…</div>
-        ) : (
-          <Outlet />
-        )}
-      </div>
-      <Toaster position="bottom-right" />
-    </div>
-  );
-}
-
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <ClassChartsProvider>
-          <DetentionsProvider><AppFrame /></DetentionsProvider>
-        </ClassChartsProvider>
-      </AuthProvider>
-    </QueryClientProvider>
-  );
-}
+          <DetentionsProvider>
