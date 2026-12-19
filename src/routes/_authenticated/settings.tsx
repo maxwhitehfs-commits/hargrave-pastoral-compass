@@ -63,9 +63,9 @@ function SettingsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-6">
+    <main className="mx-auto max-w-7xl px-4 py-6 font-sans">
       <div className="border-b border-border pb-4">
-        <h1 className="cc-heading text-3xl">School Settings</h1>
+        <h1 className="cc-heading text-3xl font-bold">School Settings</h1>
         <p className="mt-1 text-sm text-muted-foreground">Manage staff access, behaviour policy and automatic follow-ups for Hargrave Secondary School.</p>
       </div>
       <Tabs defaultValue={initialTab} className="mt-5">
@@ -298,17 +298,155 @@ function BehaviourPolicySettings() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!label.trim()) { toast.error("Enter a behaviour label."); return; }
+    if (!label.trim()) {
+      toast.error("Enter a behaviour label.");
+      return;
+    }
+
+    const calculatedPoints =
+      polarity === "neutral" ? 0 : polarity === "positive" ? Math.abs(points) : -Math.abs(points);
+
     try {
-      await addBehaviourType({ label: label.trim(), polarity, points: polarity === "positive" ? Math.abs(points) : -Math.abs(points), icon: polarity === "positive" ? "star" : "general", triggersDetention: polarity === "negative" && detention });
-      setLabel(""); setPoints(1); setDetention(false);
-    } catch { /* Context shows the save error. */ }
+      await addBehaviourType({
+        label: label.trim(),
+        polarity,
+        points: calculatedPoints,
+        icon: polarity === "neutral" ? "bullying" : polarity === "positive" ? "star" : "general",
+        triggersDetention: polarity === "negative" && detention,
+      });
+      setLabel("");
+      setPoints(polarity === "neutral" ? 0 : 1);
+      setDetention(false);
+    } catch {
+      /* Context displays error */
+    }
   };
 
   return (
     <div className="space-y-5">
-      <form onSubmit={submit} className="rounded-md border border-border bg-card p-5"><div className="flex items-center gap-2"><BookOpenCheck className="h-5 w-5 text-cc-blue" /><h2 className="text-lg font-semibold">Add a behaviour type</h2></div><div className="mt-4 grid gap-3 md:grid-cols-[1fr_160px_120px_auto]"><Input aria-label="Behaviour label" value={label} onChange={(event) => setLabel(event.target.value)} placeholder="e.g. Uniform breach" /><select aria-label="Behaviour polarity" value={polarity} onChange={(event) => setPolarity(event.target.value as BehaviourPolarity)} className="h-9 rounded-md border border-input bg-background px-2 text-sm"><option value="positive">Positive</option><option value="negative">Negative</option></select><Input aria-label="Behaviour points" type="number" min={1} max={20} value={points} onChange={(event) => setPoints(Number(event.target.value))} /><Button type="submit" className="cc-btn-green"><Plus className="h-4 w-4" /> Add</Button></div>{polarity === "negative" && <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={detention} onChange={(event) => setDetention(event.target.checked)} className="h-4 w-4 accent-cc-blue" /> This behaviour also records a detention</label>}</form>
-      <section className="overflow-hidden rounded-md border border-border bg-card"><div className="border-b border-border bg-cc-surface px-4 py-3"><h2 className="text-sm font-semibold">Current behaviour policy ({behaviourTypes.length})</h2></div><div className="divide-y divide-border">{behaviourTypes.map((behaviour) => <div key={behaviour.id} className="flex items-center gap-3 px-4 py-2.5 text-sm"><span className={`h-2.5 w-2.5 rounded-full ${behaviour.polarity === "positive" ? "bg-cc-green" : "bg-cc-red"}`} /><span className="flex-1">{behaviour.label}{behaviour.triggersDetention ? <span className="ml-2 text-xs text-cc-red">Detention</span> : null}</span><span className={behaviour.polarity === "positive" ? "font-semibold text-cc-green-deep" : "font-semibold text-cc-red"}>{behaviour.points > 0 ? "+" : ""}{behaviour.points}</span><button type="button" aria-label={`Delete ${behaviour.label}`} className="p-1 text-muted-foreground hover:text-cc-red" onClick={() => { if (window.confirm(`Remove ${behaviour.label} from the behaviour policy?`)) void deleteBehaviourType(behaviour.id); }}><Trash2 className="h-4 w-4" /></button></div>)}</div></section>
+      <form onSubmit={submit} className="rounded-md border border-border bg-card p-5">
+        <div className="flex items-center gap-2">
+          <BookOpenCheck className="h-5 w-5 text-cc-blue" />
+          <h2 className="text-lg font-semibold">Add a behaviour type</h2>
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Create positive awards, negative sanctions, or 0-point pastoral and safeguarding logs.
+        </p>
+
+        <div className="mt-4 grid gap-3 md:grid-cols-[1fr_200px_120px_auto]">
+          <Input
+            aria-label="Behaviour label"
+            value={label}
+            onChange={(event) => setLabel(event.target.value)}
+            placeholder="e.g. Uniform breach or Safeguarding disclosure"
+          />
+
+          <select
+            aria-label="Behaviour polarity"
+            value={polarity}
+            onChange={(event) => {
+              const val = event.target.value as BehaviourPolarity;
+              setPolarity(val);
+              if (val === "neutral") {
+                setPoints(0);
+              } else if (points === 0) {
+                setPoints(1);
+              }
+            }}
+            className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+          >
+            <option value="positive">Positive (+)</option>
+            <option value="negative">Negative (-)</option>
+            <option value="neutral">Neutral / Log (0 pts)</option>
+          </select>
+
+          <Input
+            aria-label="Behaviour points"
+            type="number"
+            min={0}
+            max={50}
+            value={polarity === "neutral" ? 0 : points}
+            disabled={polarity === "neutral"}
+            onChange={(event) => setPoints(Number(event.target.value))}
+          />
+
+          <Button type="submit" className="cc-btn-green">
+            <Plus className="h-4 w-4" /> Add
+          </Button>
+        </div>
+
+        {polarity === "neutral" && (
+          <p className="mt-2 text-xs text-teal-700 font-medium">
+            Neutral items carry 0 points so student scores are not deducted. If titled "Safeguarding", it will also sync to MyConcern.
+          </p>
+        )}
+
+        {polarity === "negative" && (
+          <label className="mt-3 flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={detention}
+              onChange={(event) => setDetention(event.target.checked)}
+              className="h-4 w-4 accent-cc-blue"
+            />
+            This behaviour also records an automatic detention
+          </label>
+        )}
+      </form>
+
+      <section className="overflow-hidden rounded-md border border-border bg-card">
+        <div className="border-b border-border bg-cc-surface px-4 py-3">
+          <h2 className="text-sm font-semibold">Current behaviour policy ({behaviourTypes.length})</h2>
+        </div>
+        <div className="divide-y divide-border">
+          {behaviourTypes.map((behaviour) => (
+            <div key={behaviour.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+              <span
+                className={`h-2.5 w-2.5 rounded-full ${
+                  behaviour.polarity === "neutral"
+                    ? "bg-[#008b99]"
+                    : behaviour.polarity === "positive"
+                    ? "bg-cc-green"
+                    : "bg-cc-red"
+                }`}
+              />
+              <span className="flex-1">
+                {behaviour.label}
+                {behaviour.triggersDetention ? (
+                  <span className="ml-2 text-xs text-cc-red font-semibold">Detention</span>
+                ) : null}
+              </span>
+              <span
+                className={
+                  behaviour.polarity === "neutral"
+                    ? "font-semibold text-teal-700"
+                    : behaviour.polarity === "positive"
+                    ? "font-semibold text-cc-green-deep"
+                    : "font-semibold text-cc-red"
+                }
+              >
+                {behaviour.points === 0
+                  ? "0 pts"
+                  : behaviour.points > 0
+                  ? `+${behaviour.points}`
+                  : behaviour.points}
+              </span>
+              <button
+                type="button"
+                aria-label={`Delete ${behaviour.label}`}
+                className="p-1 text-muted-foreground hover:text-cc-red"
+                onClick={() => {
+                  if (window.confirm(`Remove ${behaviour.label} from the behaviour policy?`)) {
+                    void deleteBehaviourType(behaviour.id);
+                  }
+                }}
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
@@ -320,7 +458,27 @@ function SchoolSettings() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
-    try { await updateSchoolSettings(name); } catch { /* Context shows the save error. */ } finally { setBusy(false); }
+    try {
+      await updateSchoolSettings(name);
+    } catch {
+      /* Context displays error */
+    } finally {
+      setBusy(false);
+    }
   };
-  return <form onSubmit={submit} className="max-w-xl rounded-md border border-border bg-card p-5"><h2 className="text-lg font-semibold">School details</h2><p className="mt-1 text-xs text-muted-foreground">This name appears throughout the staff portal.</p><div className="mt-4 space-y-1.5"><Label htmlFor="settings-school-name">School name</Label><Input id="settings-school-name" value={name} onChange={(event) => setName(event.target.value)} /></div><Button type="submit" className="cc-btn-green mt-4" disabled={busy || !name.trim()}><Save className="h-4 w-4" /> Save school details</Button></form>;
+
+  return (
+    <form onSubmit={submit} className="max-w-xl rounded-md border border-border bg-card p-5">
+      <h2 className="text-lg font-semibold">School details</h2>
+      <p className="mt-1 text-xs text-muted-foreground">This name appears throughout the staff portal.</p>
+      <div className="mt-4 space-y-1.5">
+        <Label htmlFor="settings-school-name">School name</Label>
+        <Input id="settings-school-name" value={name} onChange={(event) => setName(event.target.value)} />
+      </div>
+      <Button type="submit" className="cc-btn-green mt-4" disabled={busy || !name.trim()}>
+        <Save className="h-4 w-4" /> Save school details
+      </Button>
+    </form>
+  );
 }
+
