@@ -62,7 +62,7 @@ export type DeskSlot =
   | { kind: "empty" }
   | { kind: "aisle" };
 
-export type BehaviourPolarity = "positive" | "negative";
+export type BehaviourPolarity = "positive" | "negative" | "neutral";
 
 export type BehaviourIconId =
   | "teamwork"
