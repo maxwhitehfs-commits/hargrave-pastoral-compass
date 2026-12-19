@@ -266,8 +266,7 @@ export function EndClassReportDialog({
           .reduce((sum, e) => sum + (e.points || -1), 0)
       );
 
-      // Realistic values for presentation matching image-8
-      const pseudoPos = ((index * 7 + 11) % 18) + 4;
+ 
 
       // Realistic values for presentation matching image-8
       const pseudoPos = ((index * 7 + 11) % 18) + 4;
