@@ -35,6 +35,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import type { Pupil } from "@/types/classcharts";
 import { useClassCharts } from "@/context/ClassChartsContext";
 import { PupilAvatar } from "@/components/classcharts/PupilAvatar";
 import { BehaviourIcon } from "@/components/classcharts/BehaviourIcons";
@@ -46,12 +47,6 @@ import {
   PupilDataDialog,
   RearrangePupilsDialog,
 } from "@/components/classcharts/SeatingPanels";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 
 export const Route = createFileRoute("/_authenticated/classes/$classId")({
   component: ClassDetailView,
@@ -75,13 +70,12 @@ function ClassDetailView() {
 
   const cls = classById.get(classId);
 
-  // Layout & UI States
+  // Layout & UI States - Default award layout is ALWAYS the side drawer
   const [multiAwardMode, setMultiAwardMode] = useState(false);
   const [selectedPupilIds, setSelectedPupilIds] = useState<string[]>([]);
-  const [selectedPupilForDrawer, setSelectedPupilForDrawer] = useState<any>(null);
-  const [awardLayoutMode, setAwardLayoutMode] = useState<"drawer" | "center">("center");
-  const [drawerTab, setDrawerTab] = useState<"positive" | "negative" | "history" | "notes">("positive");
-  const [isPinned, setIsPinned] = useState(false);
+  const [selectedPupilForDrawer, setSelectedPupilForDrawer] = useState<Pupil | null>(null);
+  const [awardLayoutMode, setAwardLayoutMode] = useState<"drawer" | "center">("drawer");
+  const [drawerTab, setDrawerTab] = useState<"positive" | "negative" | "neutral" | "history" | "notes">("positive");
 
   // Dialog States
   const [awardModalOpen, setAwardModalOpen] = useState(false);
@@ -89,12 +83,11 @@ function ClassDetailView() {
   const [detentionDialogOpen, setDetentionDialogOpen] = useState(false);
   const [pupilDataOpen, setPupilDataOpen] = useState(false);
   const [rearrangeOpen, setRearrangeOpen] = useState(false);
-  const [onReportOpen, setOnReportOpen] = useState(false);
   const [unseatedDrawerOpen, setUnseatedDrawerOpen] = useState(false);
 
   // Incident Details Modal States
   const [incidentDetailsOpen, setIncidentDetailsOpen] = useState(false);
-  const [activeIncidentPupils, setActiveIncidentPupils] = useState<any[]>([]);
+  const [activeIncidentPupils, setActiveIncidentPupils] = useState<Pupil[]>([]);
   const [pendingBehaviour, setPendingBehaviour] = useState<any>(null);
   const [incidentNote, setIncidentNote] = useState("");
   const [incidentOutcome, setIncidentOutcome] = useState("Warning issued");
@@ -105,7 +98,9 @@ function ClassDetailView() {
   // Class Pupils & Seating Slots
   const classPupils = useMemo(() => {
     if (!cls) return [];
-    return cls.pupilIds.map((id) => pupilById.get(id)).filter(Boolean);
+    return cls.pupilIds
+      .map((id) => pupilById.get(id))
+      .filter((p): p is Pupil => Boolean(p));
   }, [cls, pupilById]);
 
   const slots = useMemo(() => {
@@ -119,11 +114,15 @@ function ClassDetailView() {
   };
 
   const seatedPupilIds = useMemo(() => {
-    return new Set(slots.filter((s: any) => s.kind === "pupil" || s.type === "pupil").map((s: any) => s.pupilId));
+    return new Set(
+      slots
+        .filter((s: any) => s.kind === "pupil" || s.type === "pupil")
+        .map((s: any) => s.pupilId)
+    );
   }, [slots]);
 
   const unseatedPupils = useMemo(() => {
-    return classPupils.filter((p: any) => !seatedPupilIds.has(p.id));
+    return classPupils.filter((p) => !seatedPupilIds.has(p.id));
   }, [classPupils, seatedPupilIds]);
 
   if (!cls) {
@@ -142,19 +141,17 @@ function ClassDetailView() {
   }
 
   // Action Handlers
-  const handlePupilClick = (pupil: any) => {
+  const handlePupilClick = (pupil: Pupil) => {
     if (multiAwardMode) {
       setSelectedPupilIds((prev) =>
         prev.includes(pupil.id) ? prev.filter((id) => id !== pupil.id) : [...prev, pupil.id]
       );
     } else {
+      // Individual click ALWAYS opens side drawer
       setSelectedPupilForDrawer(pupil);
+      setAwardLayoutMode("drawer");
       setDrawerTab("positive");
     }
-  };
-
-  const setSinglePupilForIncident = (pupil: any) => {
-    setActiveIncidentPupils([pupil]);
   };
 
   const handleSelectBehaviourForIncident = (b: any) => {
@@ -162,17 +159,52 @@ function ClassDetailView() {
     setIncidentDetailsOpen(true);
   };
 
+  // Saves incident with 0-point & MyConcern routing
   const handleSaveAndCloseIncident = () => {
-    if (!pendingBehaviour) return;
-    if (cls) {
-      awardBehaviour({
-        pupilIds: activeIncidentPupils.map((p) => p.id),
-        behaviourId: pendingBehaviour.id,
-        classId: cls.id,
-        comment: incidentNote || undefined,
-      });
+    if (!pendingBehaviour || !cls) return;
+
+    const payload: { pupilIds: string[]; behaviourId: string; classId?: string; comment?: string } = {
+      pupilIds: activeIncidentPupils.map((p) => p.id),
+      behaviourId: pendingBehaviour.id,
+      classId: cls.id,
+    };
+    if (incidentNote) payload.comment = incidentNote;
+    awardBehaviour(payload);
+
+    // If Safeguarding concern -> Push to MyConcern portal
+    if (pendingBehaviour.id.startsWith("safe-") || pendingBehaviour.label.toLowerCase().includes("safeguard")) {
+      try {
+        const stored = localStorage.getItem("hargrave_myconcern_entries");
+        const existingList = stored ? JSON.parse(stored) : [];
+        const primaryPupil = activeIncidentPupils[0];
+        const newCase = {
+          id: `2026:${105 + (Array.isArray(existingList) ? existingList.length : 0)}`,
+          summary: incidentNote || `${pendingBehaviour.label} recorded during ${cls.name}`,
+          caseOwner: "Tom Cruise (Lead DSL)",
+          pupilName: primaryPupil ? `${primaryPupil.firstName} ${primaryPupil.lastName}` : "Bradley Adams",
+          pupilId: primaryPupil?.id || "p-1",
+          tutorGroup: primaryPupil?.form || cls.name,
+          categories: [pendingBehaviour.label],
+          location: `Room ${cls.room}`,
+          reportedBy: "Class Teacher",
+          reportedAt: new Date().toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }),
+          occurredAt: incidentDateTime || new Date().toISOString().slice(0, 16),
+          associatedPeople: "Class peers",
+          lastUpdated: new Date().toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }),
+          status: "Open",
+          riskLevel: pendingBehaviour.id === "safe-mash" ? "Critical" : "Medium",
+        };
+        localStorage.setItem("hargrave_myconcern_entries", JSON.stringify([newCase, ...(Array.isArray(existingList) ? existingList : [])]));
+        toast.success(`0-point Safeguarding Incident recorded & forwarded to MyConcern.`);
+      } catch (e) {
+        toast.success(`Safeguarding incident recorded.`);
+      }
+    } else if (pendingBehaviour.polarity === "neutral") {
+      toast.success(`Pastoral log "${pendingBehaviour.label}" recorded with 0 points (not sent to MyConcern).`);
+    } else {
+      toast.success(`Awarded ${pendingBehaviour.label} to ${activeIncidentPupils.length} pupil(s)`);
     }
-    toast.success(`Awarded ${pendingBehaviour.label} to ${activeIncidentPupils.length} pupil(s)`);
+
     setIncidentDetailsOpen(false);
     setPendingBehaviour(null);
     setIncidentNote("");
@@ -183,20 +215,24 @@ function ClassDetailView() {
   };
 
   const handleSaveAndContinueIncident = () => {
-    if (!pendingBehaviour) return;
-    if (cls) {
-      awardBehaviour({
-        pupilIds: activeIncidentPupils.map((p) => p.id),
-        behaviourId: pendingBehaviour.id,
-        classId: cls.id,
-        comment: incidentNote || undefined,
-      });
-    }
+    if (!pendingBehaviour || !cls) return;
+
+    const payload: { pupilIds: string[]; behaviourId: string; classId?: string; comment?: string } = {
+      pupilIds: activeIncidentPupils.map((p) => p.id),
+      behaviourId: pendingBehaviour.id,
+      classId: cls.id,
+    };
+    if (incidentNote) payload.comment = incidentNote;
+    awardBehaviour(payload);
+
     toast.success(`Awarded ${pendingBehaviour.label}`);
     setIncidentDetailsOpen(false);
     setPendingBehaviour(null);
     setIncidentNote("");
-    setAwardModalOpen(true);
+    // Re-open award modal for multi-pupil or continue
+    if (activeIncidentPupils.length > 1) {
+      setAwardModalOpen(true);
+    }
   };
 
   const handleReferIncident = () => {
@@ -209,12 +245,14 @@ function ClassDetailView() {
     const random = classPupils[Math.floor(Math.random() * classPupils.length)];
     if (!random) return;
     setSelectedPupilForDrawer(random);
-    setAwardLayoutMode("center");
+    setAwardLayoutMode("drawer");
     toast.info(`Selected random pupil: ${random.firstName} ${random.lastName}`);
   };
 
   const handleAutoSeatAll = () => {
-    const availableSlots = slots.map((s: any, idx: number) => ({ s, idx })).filter(({ s }) => s.kind === "empty" || s.type === "empty");
+    const availableSlots = slots
+      .map((s: any, idx: number) => ({ s, idx }))
+      .filter(({ s }) => s.kind === "empty" || s.type === "empty");
     if (availableSlots.length === 0) {
       toast.error("No empty desks available");
       return;
@@ -222,7 +260,7 @@ function ClassDetailView() {
     const newSlots = [...slots];
     unseatedPupils.slice(0, availableSlots.length).forEach((p, i) => {
       const target = availableSlots[i];
-      if (target) {
+      if (target && p) {
         newSlots[target.idx] = { kind: "pupil", pupilId: p.id };
       }
     });
@@ -232,8 +270,8 @@ function ClassDetailView() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-100 flex flex-col">
-      {/* 1. OFFICIAL WHITE SUB-NAV (Dual-Row Toolbar) */}
+    <div className="min-h-screen bg-gray-100 flex flex-col font-sans">
+      {/* 1. DUAL-ROW CLASSCHARTS WHITE TOOLBAR */}
       <div className="bg-white border-b border-gray-300 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shadow-2xs">
         <div className="flex items-center gap-3">
           <span className="font-extrabold text-gray-900 text-sm">
@@ -329,29 +367,33 @@ function ClassDetailView() {
               Clear
             </button>
           </div>
+          {/* Selecting several students triggers the middle modal */}
           <button
             type="button"
             disabled={selectedPupilIds.length === 0}
             onClick={() => {
-              setActiveIncidentPupils(selectedPupilIds.map((id) => pupilById.get(id)).filter(Boolean));
+              const selectedPupils = selectedPupilIds
+                .map((id) => pupilById.get(id))
+                .filter((p): p is Pupil => Boolean(p));
+              setActiveIncidentPupils(selectedPupils);
               setAwardModalOpen(true);
             }}
             className="bg-white text-[#e53935] px-4 py-1.5 rounded font-black shadow-2xs hover:bg-gray-100 disabled:opacity-50"
           >
-            Choose Award →
+            Choose Award (Middle Modal) →
           </button>
         </div>
       )}
 
-      {/* 2. SEATING PLAN GRID (Authentic Desk Cards without point circles) */}
+      {/* 2. SEATING PLAN GRID */}
       <div className="flex-1 p-6 overflow-auto">
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 max-w-7xl mx-auto">
           {slots.map((slot: any, idx: number) => {
-            if ((slot.kind === "aisle" || (slot as any).type === "aisle")) {
+            if (slot.kind === "aisle" || (slot as any).type === "aisle") {
               return <div key={`aisle-${idx}`} className="h-28" />;
             }
 
-            if ((slot.kind === "empty" || (slot as any).type === "empty")) {
+            if (slot.kind === "empty" || (slot as any).type === "empty") {
               return (
                 <div
                   key={`empty-${idx}`}
@@ -377,7 +419,6 @@ function ClassDetailView() {
                     : "border-gray-200 hover:border-[#1e88e5]"
                 }`}
               >
-                {/* Desk Card Content */}
                 <div className="flex items-center gap-2.5">
                   <PupilAvatar pupil={pupil} size="md" />
                   <div className="min-w-0">
@@ -390,7 +431,6 @@ function ClassDetailView() {
                   </div>
                 </div>
 
-                {/* Pupil Indicator Badges (SEN, FSM, Target) */}
                 <div className="flex items-center gap-1 text-[10px] font-bold">
                   {pupil.sen && (
                     <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">
@@ -414,27 +454,23 @@ function ClassDetailView() {
         </div>
       </div>
 
-      {/* 3. AWARD POLICY DRAWER OR CENTER MODAL */}
+      {/* 3. AWARD POLICY: ALWAYS SIDE DRAWER (Only switches to center if user manually expands) */}
       {selectedPupilForDrawer && !incidentDetailsOpen && (
         awardLayoutMode === "center" ? (
-          /* CENTERED MODAL LAYOUT */
+          /* CENTERED MODAL VIEW */
           <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-2xs flex items-center justify-center p-4 animate-in fade-in duration-200">
             <div className="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
-              {/* Header with Avatar, Scores, Name, SEN, Notes & Close */}
               <div className="p-4 bg-white flex items-center justify-between gap-3 border-b border-gray-100">
                 <div className="flex items-center gap-3 flex-1 min-w-0">
                   <PupilAvatar pupil={selectedPupilForDrawer} size="md" />
-
-                  {/* Green and Red points circles */}
                   <div className="flex flex-col gap-1 shrink-0">
                     <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#2e7d32] text-[10px] font-extrabold text-white shadow-2xs">
-                      {selectedPupilForDrawer.positiveScore ?? Math.max(0, selectedPupilForDrawer.behaviourScore)}
+                      {selectedPupilForDrawer.positivePoints ?? 0}
                     </span>
                     <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#e91e63] text-[10px] font-extrabold text-white shadow-2xs">
-                      {selectedPupilForDrawer.negativeScore ?? (selectedPupilForDrawer.behaviourScore < 0 ? selectedPupilForDrawer.behaviourScore : 0)}
+                      {selectedPupilForDrawer.negativePoints ?? 0}
                     </span>
                   </div>
-
                   <h2 className="text-lg font-bold text-gray-800 truncate">
                     {selectedPupilForDrawer.firstName} {selectedPupilForDrawer.lastName}
                   </h2>
@@ -443,28 +479,12 @@ function ClassDetailView() {
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() => toast.info(`SEN Status: ${selectedPupilForDrawer.sen ?? "None"}`)}
-                    className="px-3 py-1 rounded border border-orange-300 bg-white text-orange-600 font-bold text-xs hover:bg-orange-50"
-                  >
-                    SEN
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDrawerTab("notes");
-                      setAwardLayoutMode("drawer");
-                    }}
-                    className="px-3 py-1 rounded border border-orange-300 bg-white text-orange-600 font-bold text-xs hover:bg-orange-50"
-                  >
-                    Notes
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setAwardLayoutMode("drawer")}
-                    className="p-1 text-gray-400 hover:text-gray-700 rounded"
-                    title="Dock to side"
+                    className="p-1 text-gray-500 hover:text-gray-800 rounded bg-gray-100 px-2 text-xs flex items-center gap-1 font-semibold"
+                    title="Dock back to side drawer"
                   >
-                    <ArrowRight className="h-4 w-4" />
+                    <span>Dock to side</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
@@ -476,12 +496,12 @@ function ClassDetailView() {
                 </div>
               </div>
 
-              {/* Tabs: Positive (Green) / Negative (Magenta) */}
-              <div className="px-4 pt-3 border-b-2 border-[#43a047] flex items-center gap-2 bg-gray-50/50">
+              {/* Tabs: Positive / Negative / Other (0 pts) */}
+              <div className="px-4 pt-3 border-b-2 border-gray-200 flex items-center gap-2 bg-gray-50/50">
                 <button
                   type="button"
                   onClick={() => setDrawerTab("positive")}
-                  className={`px-5 py-2 rounded-t-lg font-black text-xs uppercase tracking-wide transition-colors ${
+                  className={`px-4 py-2 rounded-t-lg font-black text-xs uppercase tracking-wide transition-colors ${
                     drawerTab === "positive"
                       ? "bg-[#43a047] text-white shadow-xs"
                       : "bg-gray-200 text-gray-600 hover:bg-gray-300"
@@ -492,7 +512,7 @@ function ClassDetailView() {
                 <button
                   type="button"
                   onClick={() => setDrawerTab("negative")}
-                  className={`px-5 py-2 rounded-t-lg font-black text-xs uppercase tracking-wide transition-colors ${
+                  className={`px-4 py-2 rounded-t-lg font-black text-xs uppercase tracking-wide transition-colors ${
                     drawerTab === "negative"
                       ? "bg-[#e91e63] text-white shadow-xs"
                       : "bg-gray-200 text-gray-600 hover:bg-gray-300"
@@ -500,30 +520,46 @@ function ClassDetailView() {
                 >
                   Negative
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setDrawerTab("neutral")}
+                  className={`px-4 py-2 rounded-t-lg font-black text-xs uppercase tracking-wide transition-colors ${
+                    drawerTab === "neutral"
+                      ? "bg-[#008b99] text-white shadow-xs"
+                      : "bg-gray-200 text-gray-600 hover:bg-gray-300"
+                  }`}
+                >
+                  Other / Logs (0 pts)
+                </button>
               </div>
 
-              {/* Policy Icon Grid */}
               <div className="p-6 overflow-y-auto flex-1 bg-gray-50/30">
                 <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3.5">
                   {behaviourTypes
-                    .filter((b) => (drawerTab === "negative" ? b.polarity === "negative" : b.polarity === "positive"))
+                    .filter((b) => {
+                      if (drawerTab === "neutral") return b.polarity === "neutral";
+                      if (drawerTab === "negative") return b.polarity === "negative";
+                      return b.polarity === "positive";
+                    })
                     .map((b) => (
                       <button
                         key={b.id}
                         type="button"
                         onClick={() => {
-                          setSinglePupilForIncident(selectedPupilForDrawer);
+                          setActiveIncidentPupils([selectedPupilForDrawer]);
                           handleSelectBehaviourForIncident(b);
                         }}
-                        className={`flex flex-col items-center justify-center p-3.5 rounded-xl bg-white border border-gray-200/80 shadow-2xs hover:shadow-md hover:border-gray-300 transition-all text-center group active:scale-95 ${
-                          drawerTab === "negative" ? "hover:bg-rose-50/50" : "hover:bg-emerald-50/50"
-                        }`}
+                        className="flex flex-col items-center justify-center p-3.5 rounded-xl bg-white border border-gray-200/80 shadow-2xs hover:shadow-md hover:border-gray-300 transition-all text-center group active:scale-95"
                       >
                         <div className="h-12 w-12 flex items-center justify-center mb-2">
                           <BehaviourIcon
                             icon={b.icon}
                             className={`h-9 w-9 transition-transform group-hover:scale-110 ${
-                              drawerTab === "negative" ? "text-[#e91e63]" : "text-[#43a047]"
+                              b.polarity === "neutral"
+                                ? "text-[#008b99]"
+                                : drawerTab === "negative"
+                                ? "text-[#e91e63]"
+                                : "text-[#43a047]"
                             }`}
                           />
                         </div>
@@ -537,7 +573,7 @@ function ClassDetailView() {
             </div>
           </div>
         ) : (
-          /* DOCKED SIDE DRAWER LAYOUT */
+          /* DEFAULT: DOCKED SIDE DRAWER LAYOUT */
           <div className="fixed inset-y-0 right-0 z-50 w-full sm:w-[500px] bg-white border-l border-gray-300 shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
             {/* Top Bar with Mode Toggle & Close Button */}
             <div className="bg-[#1e88e5] px-4 py-2.5 flex items-center justify-between text-white">
@@ -546,10 +582,11 @@ function ClassDetailView() {
                 <button
                   type="button"
                   onClick={() => setAwardLayoutMode("center")}
-                  className="text-white/90 hover:text-white text-xs font-bold flex items-center gap-1 bg-white/20 px-2 py-0.5 rounded"
-                  title="Center in middle of screen"
+                  className="text-white/90 hover:text-white text-xs font-bold flex items-center gap-1 bg-white/20 px-2 py-0.5 rounded hover:bg-white/30"
+                  title="Expand to middle modal"
                 >
-                  Center Modal
+                  <Maximize2 className="h-3 w-3" />
+                  <span>Center Modal</span>
                 </button>
                 <button
                   type="button"
@@ -568,10 +605,10 @@ function ClassDetailView() {
 
                 <div className="flex flex-col gap-1 shrink-0">
                   <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#2e7d32] text-[10px] font-extrabold text-white shadow-2xs">
-                    {selectedPupilForDrawer.positiveScore ?? Math.max(0, selectedPupilForDrawer.behaviourScore)}
+                    {selectedPupilForDrawer.positivePoints ?? 0}
                   </span>
                   <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#e91e63] text-[10px] font-extrabold text-white shadow-2xs">
-                    {selectedPupilForDrawer.negativeScore ?? (selectedPupilForDrawer.behaviourScore < 0 ? selectedPupilForDrawer.behaviourScore : 0)}
+                    {selectedPupilForDrawer.negativePoints ?? 0}
                   </span>
                 </div>
 
@@ -585,7 +622,7 @@ function ClassDetailView() {
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => toast.info(`SEN: ${selectedPupilForDrawer.sen ?? "None"}`)}
+                  onClick={() => toast.info(`SEN: ${selectedPupilForDrawer.sen ? "Yes" : "None"}`)}
                   className="px-2.5 py-1 rounded border border-orange-300 bg-white text-orange-600 font-bold text-xs"
                 >
                   SEN
@@ -600,12 +637,12 @@ function ClassDetailView() {
               </div>
             </div>
 
-            {/* Tabs: Positive / Negative / History */}
-            <div className="px-4 pt-3 border-b-2 border-[#43a047] flex items-center gap-2 bg-gray-50/50">
+            {/* Tabs: Positive / Negative / Other (0 pts) / History */}
+            <div className="px-4 pt-3 border-b-2 border-gray-200 flex items-center gap-1.5 bg-gray-50/50 flex-wrap">
               <button
                 type="button"
                 onClick={() => setDrawerTab("positive")}
-                className={`px-4 py-1.5 rounded-t font-bold text-xs uppercase ${
+                className={`px-3 py-1.5 rounded-t font-bold text-xs uppercase ${
                   drawerTab === "positive"
                     ? "bg-[#43a047] text-white shadow-2xs"
                     : "bg-gray-200 text-gray-600 hover:bg-gray-300"
@@ -616,7 +653,7 @@ function ClassDetailView() {
               <button
                 type="button"
                 onClick={() => setDrawerTab("negative")}
-                className={`px-4 py-1.5 rounded-t font-bold text-xs uppercase ${
+                className={`px-3 py-1.5 rounded-t font-bold text-xs uppercase ${
                   drawerTab === "negative"
                     ? "bg-[#e91e63] text-white shadow-2xs"
                     : "bg-gray-200 text-gray-600 hover:bg-gray-300"
@@ -626,8 +663,19 @@ function ClassDetailView() {
               </button>
               <button
                 type="button"
+                onClick={() => setDrawerTab("neutral")}
+                className={`px-3 py-1.5 rounded-t font-bold text-xs uppercase ${
+                  drawerTab === "neutral"
+                    ? "bg-[#008b99] text-white shadow-2xs"
+                    : "bg-gray-200 text-gray-600 hover:bg-gray-300"
+                }`}
+              >
+                Other / Logs (0 pts)
+              </button>
+              <button
+                type="button"
                 onClick={() => setDrawerTab("history")}
-                className={`px-4 py-1.5 rounded-t font-bold text-xs uppercase ${
+                className={`px-3 py-1.5 rounded-t font-bold text-xs uppercase ${
                   drawerTab === "history"
                     ? "bg-gray-700 text-white shadow-2xs"
                     : "bg-gray-200 text-gray-600 hover:bg-gray-300"
@@ -671,26 +719,47 @@ function ClassDetailView() {
                       );
                     })}
                 </div>
+              ) : drawerTab === "notes" ? (
+                <div className="p-3 bg-white rounded border border-gray-200 text-xs text-gray-600">
+                  <p className="font-bold text-gray-800 mb-1">Pupil Notes &amp; Flags</p>
+                  <p>Target: {selectedPupilForDrawer.targetLevel || "N/A"}</p>
+                  <p>SEN: {selectedPupilForDrawer.sen ? "Yes" : "No"}</p>
+                  <p>FSM: {selectedPupilForDrawer.fsm ? "Yes" : "No"}</p>
+                </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   {behaviourTypes
-                    .filter((b) => (drawerTab === "negative" ? b.polarity === "negative" : b.polarity === "positive"))
+                    .filter((b) => {
+                      if (drawerTab === "neutral") return b.polarity === "neutral";
+                      if (drawerTab === "negative") return b.polarity === "negative";
+                      return b.polarity === "positive";
+                    })
                     .map((b) => (
                       <button
                         key={b.id}
                         type="button"
                         onClick={() => {
-                          setSinglePupilForIncident(selectedPupilForDrawer);
+                          setActiveIncidentPupils([selectedPupilForDrawer]);
                           handleSelectBehaviourForIncident(b);
                         }}
                         className={`flex flex-col items-center justify-center p-3 rounded-xl bg-white border border-gray-200 shadow-2xs hover:shadow-md transition-all text-center group ${
-                          drawerTab === "negative" ? "hover:bg-rose-50" : "hover:bg-emerald-50"
+                          b.polarity === "neutral"
+                            ? "hover:bg-teal-50"
+                            : drawerTab === "negative"
+                            ? "hover:bg-rose-50"
+                            : "hover:bg-emerald-50"
                         }`}
                       >
                         <div className="h-10 w-10 flex items-center justify-center mb-1.5">
                           <BehaviourIcon
                             icon={b.icon}
-                            className={`h-8 w-8 ${drawerTab === "negative" ? "text-[#e91e63]" : "text-[#43a047]"}`}
+                            className={`h-8 w-8 ${
+                              b.polarity === "neutral"
+                                ? "text-[#008b99]"
+                                : drawerTab === "negative"
+                                ? "text-[#e91e63]"
+                                : "text-[#43a047]"
+                            }`}
                           />
                         </div>
                         <span className="text-xs font-bold text-gray-800 line-clamp-2">
@@ -722,7 +791,7 @@ function ClassDetailView() {
             {unseatedPupils.length === 0 ? (
               <p className="text-xs text-gray-500 text-center py-6">All pupils are seated.</p>
             ) : (
-              unseatedPupils.filter(Boolean).map((p) => (
+              unseatedPupils.map((p) => (
                 <div
                   key={p.id}
                   className="rounded-md border border-gray-200 bg-gray-50 p-2 flex items-center justify-between"
@@ -745,12 +814,16 @@ function ClassDetailView() {
         </div>
       )}
 
-      {/* 5. INCIDENT DETAILS DIALOG (Middle Modal) */}
+      {/* 5. INCIDENT DETAILS DIALOG */}
       {incidentDetailsOpen && pendingBehaviour && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4">
           <div className="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-lg overflow-hidden">
-            <div className="bg-[#1e88e5] text-white px-4 py-3 flex items-center justify-between">
-              <h3 className="text-sm font-bold">Add details to the incident</h3>
+            <div className={`px-4 py-3 flex items-center justify-between text-white ${
+              pendingBehaviour.polarity === "neutral" ? "bg-[#008b99]" : "bg-[#1e88e5]"
+            }`}>
+              <h3 className="text-sm font-bold">
+                {pendingBehaviour.id.startsWith("safe-") ? "🛡️ Record Safeguarding Incident" : "Add details to the incident"}
+              </h3>
               <button
                 type="button"
                 onClick={() => setIncidentDetailsOpen(false)}
@@ -765,18 +838,27 @@ function ClassDetailView() {
                 <div>
                   <p className="font-bold text-gray-900">{pendingBehaviour.label}</p>
                   <p className="text-[11px] text-gray-500">
-                    Awarding to {activeIncidentPupils.length} pupil(s)
+                    Awarding to {activeIncidentPupils.length} pupil(s) · {pendingBehaviour.points} points
                   </p>
                 </div>
               </div>
 
+              {pendingBehaviour.id.startsWith("safe-") && (
+                <div className="p-2.5 rounded bg-teal-50 border border-teal-200 text-teal-900 text-xs">
+                  <p className="font-bold">Automated Safeguarding Route:</p>
+                  <p className="text-[11px] text-teal-700">
+                    This concern carries 0 points and will be logged directly into the confidential <strong>MyConcern</strong> chronology for the Designated Safeguarding Team.
+                  </p>
+                </div>
+              )}
+
               <div className="space-y-1">
-                <label className="font-bold text-gray-700">Note</label>
+                <label className="font-bold text-gray-700">Factual Note / Account</label>
                 <textarea
                   rows={3}
                   value={incidentNote}
                   onChange={(e) => setIncidentNote(e.target.value)}
-                  placeholder="e.g. Excellent focus during independent writing..."
+                  placeholder="e.g. Pupil disclosed concern during lesson or meeting..."
                   className="w-full rounded border border-gray-300 p-2 text-xs focus:ring-1 focus:ring-[#1e88e5] focus:outline-hidden"
                 />
               </div>
@@ -794,6 +876,7 @@ function ClassDetailView() {
                     <option>Move seat</option>
                     <option>Parent contact</option>
                     <option>Detention</option>
+                    <option>Referred to DSL / Pastoral</option>
                   </select>
                 </div>
                 <div className="space-y-1">
@@ -837,7 +920,8 @@ function ClassDetailView() {
         </div>
       )}
 
-      {/* 6. DIALOGS */}
+      {/* 6. MODALS & DIALOGS */}
+      {/* BehaviourAwardModal opens in center when multiple students are selected */}
       <BehaviourAwardModal
         open={awardModalOpen}
         onOpenChange={setAwardModalOpen}
@@ -867,7 +951,7 @@ function ClassDetailView() {
       <DetentionDialog
         open={detentionDialogOpen}
         onOpenChange={setDetentionDialogOpen}
-        pupilIds={activeIncidentPupils.length > 0 ? [activeIncidentPupils[0].id] : []}
+        pupilIds={activeIncidentPupils.length > 0 && activeIncidentPupils[0] ? [activeIncidentPupils[0].id] : []}
       />
     </div>
   );
