@@ -85,6 +85,27 @@ function AppFrame() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { currentStaff, authLoading } = useAuth();
   const isPublicAccountPage = pathname === "/" || pathname === "/auth" || pathname === "/reset-password";
+  const isMyConcernPage = pathname.startsWith("/myconcern");
+  const showNavigation = !isPublicAccountPage && !isMyConcernPage && Boolean(currentStaff);
+
+  return (
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
+      {showNavigation && <TopNavBar />}
+      <div className="flex-1">
+        {!isPublicAccountPage && authLoading ? (
+          <div className="flex min-h-[60vh] items-center justify-center text-sm text-muted-foreground">Loading your staff account…</div>
+        ) : (
+          <Outlet />
+        )}
+      </div>
+      <Toaster position="bottom-right" />
+    </div>
+  );
+}
+
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const { currentStaff, authLoading } = useAuth();
+  const isPublicAccountPage = pathname === "/" || pathname === "/auth" || pathname === "/reset-password";
   const showNavigation = !isPublicAccountPage && Boolean(currentStaff);
 
   return (
