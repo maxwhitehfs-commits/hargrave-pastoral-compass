@@ -235,7 +235,7 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
         teacher: row.teacher_name,
         behaviourId: row.behaviour_id,
         behaviourLabel: row.behaviour_label,
-        polarity: row.polarity === "positive" ? "positive" : "negative",
+        polarity: row.points === 0 ? "neutral" : row.polarity === "positive" ? "positive" : "negative",
         points: row.points,
         isDetention: row.is_detention,
         timestamp: new Date(row.created_at).getTime(),
@@ -253,7 +253,7 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
       setSharedBehaviourTypes((behaviourRows.data ?? []).map((row) => ({
         id: row.id,
         label: row.label,
-        polarity: row.polarity === "positive" ? "positive" : "negative",
+        polarity: row.points === 0 ? "neutral" : row.polarity === "positive" ? "positive" : "negative",
         points: row.points,
         icon: row.icon as BehaviourIconId,
         triggersDetention: row.triggers_detention,
@@ -346,7 +346,7 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
     for (const event of sharedEvents) {
       const totals = eventTotals.get(event.pupilId) ?? { positive: 0, negative: 0 };
       if (event.polarity === "positive") totals.positive += Math.abs(event.points);
-      else totals.negative += Math.abs(event.points);
+      else if (event.polarity === "negative") totals.negative += Math.abs(event.points);
       eventTotals.set(event.pupilId, totals);
     }
     return GENERATED_BASE.pupils.map((base) => {
@@ -470,7 +470,7 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
             id: crypto.randomUUID(),
             pupilId,
             classId: classInfo.id,
-        room: classInfo.room,
+            room: classInfo.room,
             classCode: classInfo.code,
             teacher: `Automatic (${rule.name})`,
             behaviourId: `intelligence-${rule.id}`,
@@ -487,7 +487,7 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
             id: crypto.randomUUID(),
             pupilId,
             classId: classInfo.id,
-        room: classInfo.room,
+            room: classInfo.room,
             classCode: classInfo.code,
             teacher: `Automatic (${rule.name})`,
             behaviourId: "neg-detention",
@@ -513,7 +513,7 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
         teacher_user_id: currentStaff.userId,
         behaviour_id: event.behaviourId,
         behaviour_label: event.behaviourLabel,
-        polarity: event.polarity,
+        polarity: event.polarity === "neutral" ? "positive" : event.polarity,
         points: event.points,
         is_detention: event.isDetention,
         note: event.comment ?? null,
@@ -605,7 +605,7 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.from("behaviour_types").insert({
       id: newItem.id,
       label: newItem.label,
-      polarity: newItem.polarity,
+      polarity: newItem.polarity === "neutral" ? "positive" : newItem.polarity,
       points: newItem.points,
       icon: newItem.icon,
       triggers_detention: Boolean(newItem.triggersDetention),
