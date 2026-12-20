@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Flag, Gift, Plus, Smartphone, Sparkles, Star, Trash2 } from "lucide-react";
+import { Flag, Gift, Plus, ShieldAlert, Smartphone, Sparkles, Star, Trash2 } from "lucide-react";
 import { SupportPlanDialog } from "@/components/classcharts/SupportPlanDialog";
 import { useClassCharts } from "@/context/ClassChartsContext";
 import { PupilAvatar } from "@/components/classcharts/PupilAvatar";
@@ -119,150 +119,138 @@ function PupilReportPage() {
             onClick={() => setAccountPreview("pupil")}
             className="cc-btn-green rounded-xs px-3 py-1.5 text-xs"
           >
-            Pupil account
+            PUPIL ACCOUNT
           </button>
           <button
             type="button"
             onClick={() => setAccountPreview("parent")}
             className="cc-btn-green rounded-xs px-3 py-1.5 text-xs"
           >
-            Parent account
+            PARENT ACCOUNT
           </button>
           <button
             type="button"
             onClick={() => window.print()}
             className="cc-btn-green rounded-xs px-3 py-1.5 text-xs"
           >
-            Print
-          </button>
-          {primaryClass && (
-            <Link
-              to="/classes/$classId"
-              params={{ classId: primaryClass.id }}
-              className="cc-btn-green rounded-xs px-3 py-1.5 text-xs"
-            >
-              Class report
-            </Link>
-          )}
-          <button
-            type="button"
-            onClick={() => setAwardOpen(true)}
-            className="cc-btn-green rounded-xs px-3 py-1.5 text-xs"
-          >
-            Award behaviour
+            PRINT
           </button>
           <button
             type="button"
             onClick={() => setPlanOpen(true)}
-            className="cc-btn-green inline-flex items-center gap-1 rounded-xs px-3 py-1.5 text-xs"
+            className="cc-btn-green rounded-xs px-3 py-1.5 text-xs font-bold bg-[#1e88e5] hover:bg-[#1565c0] flex items-center gap-1"
           >
-            <Sparkles className="h-3 w-3" /> Draft Support Plan (AI)
+            <Sparkles className="h-3.5 w-3.5" /> DRAFT SUPPORT PLAN (AI)
+          </button>
+          <button
+            type="button"
+            onClick={() => setAwardOpen(true)}
+            className="cc-btn-green rounded-xs px-3.5 py-1.5 text-xs font-bold shadow-xs"
+          >
+            AWARD BEHAVIOUR
           </button>
         </div>
       </section>
 
-      {/* 3-Column Frame 22 Body: Pupil Card | Charts & Details | Right Date Range */}
-      <div className="flex flex-col lg:flex-row gap-6">
-        {/* Left Pupil Summary Card */}
-        <aside className="w-full lg:w-60 shrink-0 space-y-4">
-          <div className="rounded border border-border bg-card p-4 space-y-3">
-            <div className="flex items-center gap-3">
-              <PupilAvatar pupil={pupil} size="lg" />
-              <div>
-                <p className="font-semibold text-foreground">{pupil.firstName}</p>
-                <p className="text-sm text-muted-foreground">{pupil.lastName}</p>
-                <span
-                  className={`mt-1 inline-flex h-6 min-w-8 items-center justify-center rounded-full px-2 text-xs font-bold text-primary-foreground ${
-                    netScore >= 0 ? "bg-cc-green" : "bg-cc-red"
-                  }`}
-                >
-                  {netScore} pts
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 border-t border-border pt-3 text-xs">
-              <div>
-                <span className="text-muted-foreground block">Year &amp; Form</span>
-                <span className="font-semibold text-foreground">Year {pupil.year} · {pupil.form}</span>
-              </div>
-              <div>
-                <span className="text-muted-foreground block">House</span>
-                <span className="font-semibold text-foreground">{pupil.house}</span>
-              </div>
-              <div>
-                <span className="text-muted-foreground block">Positive / Neg</span>
-                <span className="font-semibold">
-                  <span className="text-cc-green-deep">+{pupil.positivePoints}</span> /{" "}
-                  <span className="text-cc-red">-{pupil.negativePoints}</span>
-                </span>
-              </div>
-              <div>
-                <span className="text-muted-foreground block">Target Level</span>
-                <span className="rounded-xs bg-cc-orange px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">
-                  {pupil.targetLevel}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2.5 text-xs">
-              {pupil.fsm && <span className="rounded bg-cc-green-soft/60 px-1.5 py-0.5 font-semibold text-cc-green-deep">FSM</span>}
-              {pupil.sen && <span className="rounded bg-cc-blue-soft px-1.5 py-0.5 font-semibold text-cc-blue">SEN</span>}
-              {pupil.eal && (
-                <span className="inline-flex items-center gap-1 rounded bg-cc-blue-soft px-1.5 py-0.5 font-semibold text-cc-blue">
-                  <Flag className="h-3 w-3" /> EAL
-                </span>
-              )}
-              {pupil.gifted && (
-                <span className="inline-flex items-center gap-1 rounded bg-cc-yellow-soft px-1.5 py-0.5 font-semibold text-foreground">
-                  <Star className="h-3 w-3 fill-cc-gold text-cc-gold" /> Gifted
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Pupil's Form & Random Subject Classes */}
-          <div className="rounded border border-border bg-card p-4 space-y-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Form &amp; Random Classes ({pupilClasses.length})
-            </h2>
-            <ul className="divide-y divide-border text-xs">
-              {pupilClasses.map((c) => (
-                <li key={c.id} className="py-1.5 flex items-center justify-between gap-2">
-                  <Link
-                    to="/classes/$classId"
-                    params={{ classId: c.id }}
-                    className="font-semibold text-cc-blue hover:underline"
-                  >
-                    {c.code}
-                  </Link>
-                  <span className="text-muted-foreground truncate">
-                    {c.isForm ? "Form Tutor" : c.subject} · {c.room}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+      {/* Main Two-Column Layout */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
+        <aside className="lg:col-span-1">
+          <DateRangeSidebar value={dateRange} onChange={setDateRange} />
         </aside>
 
-        {/* Centre Charts, Pastoral Notes & Timeline */}
-        <div className="flex-1 min-w-0 space-y-6">
-          <div className="rounded border border-border bg-card p-5 space-y-6">
-            <BehaviourBreakdownDonut events={pupilEvents} fallbackPupil={pupil} />
-            <div className="border-t border-border pt-5">
-              <WeeklyBehaviourChart events={pupilEvents} fallbackPupil={pupil} />
+        <div className="space-y-6 lg:col-span-3">
+          {/* Pupil Summary Card */}
+          <section className="rounded border border-border bg-card p-5">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-4">
+                <PupilAvatar pupil={pupil} size="lg" />
+                <div>
+                  <h2 className="cc-heading text-xl">
+                    {pupil.firstName} {pupil.lastName}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Year {pupil.year} · Form {pupil.form} · Target Level: {pupil.targetLevel || "N/A"}
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap gap-1 text-[11px]">
+                    {pupil.sen && (
+                      <span className="rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-900">
+                        SEN
+                      </span>
+                    )}
+                    {pupil.fsm && (
+                      <span className="rounded bg-sky-100 px-1.5 py-0.5 font-bold text-sky-900">
+                        FSM
+                      </span>
+                    )}
+                    {pupil.eal && (
+                      <span className="rounded bg-purple-100 px-1.5 py-0.5 font-bold text-purple-900">
+                        EAL
+                      </span>
+                    )}
+                    {pupil.pupilPremium && (
+                      <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-bold text-emerald-900">
+                        Pupil Premium
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Point Circles */}
+              <div className="flex items-center gap-3 self-end sm:self-center">
+                <div className="text-center">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-cc-green text-sm font-bold text-primary-foreground shadow-xs">
+                    +{pupil.positivePoints}
+                  </div>
+                  <span className="mt-1 block text-[10px] font-semibold uppercase text-muted-foreground">
+                    Positives
+                  </span>
+                </div>
+                <div className="text-center">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-cc-red text-sm font-bold text-primary-foreground shadow-xs">
+                    -{pupil.negativePoints}
+                  </div>
+                  <span className="mt-1 block text-[10px] font-semibold uppercase text-muted-foreground">
+                    Negatives
+                  </span>
+                </div>
+                <div className="text-center">
+                  <div
+                    className={`flex h-12 w-12 items-center justify-center rounded-full text-sm font-bold text-primary-foreground shadow-xs ${
+                      netScore >= 0 ? "bg-cc-navy" : "bg-cc-red"
+                    }`}
+                  >
+                    {netScore > 0 ? `+${netScore}` : netScore}
+                  </div>
+                  <span className="mt-1 block text-[10px] font-semibold uppercase text-muted-foreground">
+                    Net Score
+                  </span>
+                </div>
+              </div>
             </div>
+          </section>
+
+          {/* Charts Row */}
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <section className="rounded border border-border bg-card p-5">
+              <h3 className="cc-heading text-lg mb-3">Weekly Behaviour Trend</h3>
+              <WeeklyBehaviourChart events={pupilEvents} />
+            </section>
+
+            <section className="rounded border border-border bg-card p-5">
+              <h3 className="cc-heading text-lg mb-3">Behaviour Breakdown</h3>
+              <BehaviourBreakdownDonut events={pupilEvents} />
+            </section>
           </div>
 
           {/* Pastoral Notes */}
-          <section className="rounded border border-border bg-card p-5 space-y-3">
-            <h2 className="cc-heading text-xl">Pastoral Notes ({pupilNotes.length})</h2>
+          <section className="rounded border border-border bg-card p-5 space-y-4">
+            <h2 className="cc-heading text-xl">Pastoral &amp; Safeguarding Notes</h2>
             <div className="flex flex-col sm:flex-row gap-2">
               <select
-                aria-label="Pastoral note category"
                 value={noteCat}
                 onChange={(e) => setNoteCat(e.target.value as PupilNote["category"])}
-                className="h-9 rounded border border-input bg-background px-2 text-xs"
+                className="h-9 rounded border border-input bg-card px-2.5 text-xs font-semibold"
               >
                 <option value="Pastoral">Pastoral</option>
                 <option value="Safeguarding">Safeguarding</option>
@@ -282,19 +270,43 @@ function PupilReportPage() {
                 <Plus className="h-3.5 w-3.5" /> Add note
               </Button>
             </div>
+
             <div className="divide-y divide-border">
               {pupilNotes.length === 0 ? (
                 <p className="py-4 text-xs text-muted-foreground">No pastoral notes for this pupil yet.</p>
               ) : (
-                pupilNotes.map((n) => (
-                  <div key={n.id} className="py-2.5 text-xs">
-                    <div className="flex items-center justify-between text-muted-foreground">
-                      <span className="font-semibold text-cc-blue">{n.category} · {n.author}</span>
-                      <span>{new Date(n.timestamp).toLocaleDateString("en-GB")}</span>
+                pupilNotes.map((n) => {
+                  const isSafeguarding =
+                    n.category === "Safeguarding" ||
+                    n.text.includes("SAFEGUARDING") ||
+                    n.text.includes("MyConcern");
+
+                  return (
+                    <div key={n.id} className="py-2.5 text-xs">
+                      <div className="flex items-center justify-between text-muted-foreground">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`font-semibold ${
+                              isSafeguarding ? "text-rose-600 dark:text-rose-400" : "text-cc-blue"
+                            }`}
+                          >
+                            {n.category} · {n.author}
+                          </span>
+                          {isSafeguarding && (
+                            <Link
+                              to="/myconcern/dashboard"
+                              className="inline-flex items-center gap-1 rounded bg-[#008b99] hover:bg-[#007380] px-2 py-0.5 text-[10px] font-bold text-white transition-colors shadow-xs"
+                            >
+                              <ShieldAlert className="h-3 w-3" /> View on MyConcern
+                            </Link>
+                          )}
+                        </div>
+                        <span>{new Date(n.timestamp).toLocaleDateString("en-GB")}</span>
+                      </div>
+                      <p className="mt-1 whitespace-pre-line text-foreground">{n.text}</p>
                     </div>
-                    <p className="mt-1 whitespace-pre-line text-foreground">{n.text}</p>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </section>
@@ -306,108 +318,152 @@ function PupilReportPage() {
               {pupilEvents.length === 0 ? (
                 <p className="py-4 text-muted-foreground">No events recorded in this period.</p>
               ) : (
-                pupilEvents.slice(0, 15).map((e) => (
-                  <div key={e.id} className="flex items-center justify-between gap-2 py-2">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold text-primary-foreground ${
-                          e.polarity === "positive" ? "bg-cc-green" : "bg-cc-red"
-                        }`}
-                      >
-                        {e.points > 0 ? `+${e.points}` : e.points}
-                      </span>
-                      <div>
-                        <span className="font-medium text-foreground">{e.behaviourLabel}</span>
-                        <span className="text-muted-foreground">
-                          {" "}in {e.classCode} by {e.teacher}
+                pupilEvents.slice(0, 15).map((e) => {
+                  const isSafeguardingEvent =
+                    e.behaviourLabel.toLowerCase().includes("safeguarding") ||
+                    (e.comment && (e.comment.includes("SAFEGUARDING") || e.comment.includes("MyConcern")));
+
+                  return (
+                    <div key={e.id} className="flex items-center justify-between gap-2 py-2">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold text-primary-foreground ${
+                            isSafeguardingEvent
+                              ? "bg-[#008b99]"
+                              : e.polarity === "positive"
+                              ? "bg-cc-green"
+                              : "bg-cc-red"
+                          }`}
+                        >
+                          {e.points > 0 ? `+${e.points}` : e.points}
                         </span>
+                        <div>
+                          <span className="font-medium text-foreground">{e.behaviourLabel}</span>
+                          <span className="text-muted-foreground">
+                            {" "}in {e.classCode} by {e.teacher}
+                          </span>
+                          {isSafeguardingEvent && (
+                            <Link
+                              to="/myconcern/dashboard"
+                              className="ml-2 inline-flex items-center gap-1 rounded bg-[#008b99] hover:bg-[#007380] px-1.5 py-0.5 text-[10px] font-bold text-white transition-colors"
+                            >
+                              <ShieldAlert className="h-2.5 w-2.5" /> View on MyConcern
+                            </Link>
+                          )}
+                        </div>
                       </div>
+                      <span className="flex items-center gap-2 text-muted-foreground">
+                        {new Date(e.timestamp).toLocaleDateString("en-GB")}
+                        <button
+                          type="button"
+                          aria-label={`Delete ${e.behaviourLabel}`}
+                          onClick={() => {
+                            if (window.confirm(`Delete "${e.behaviourLabel}" (${e.points > 0 ? "+" : ""}${e.points})?`)) void deleteEvent(e.id).catch(() => undefined);
+                          }}
+                          className="hover:text-cc-red"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </span>
                     </div>
-                    <span className="flex items-center gap-2 text-muted-foreground">
-                      {new Date(e.timestamp).toLocaleDateString("en-GB")}
-                      <button
-                        type="button"
-                        aria-label={`Delete ${e.behaviourLabel}`}
-                        onClick={() => {
-                          if (window.confirm(`Delete "${e.behaviourLabel}" (${e.points > 0 ? "+" : ""}${e.points})?`)) void deleteEvent(e.id).catch(() => undefined);
-                        }}
-                        className="hover:text-cc-red"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </span>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </section>
-        </div>
 
-        {/* Right Date Range Selector (Frames 22 & 25) */}
-        <DateRangeSidebar value={dateRange} onChange={setDateRange} />
+          {/* Reward Store / Pupil Badges */}
+          <section className="rounded border border-border bg-card p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="cc-heading text-xl">Reward Store &amp; Redemptions</h2>
+              <span className="text-xs text-muted-foreground">
+                Available balance: <strong className="text-cc-green font-bold">{pupil.positivePoints} pts</strong>
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {REWARD_STORE_ITEMS.map((item) => {
+                const canAfford = pupil.positivePoints >= item.cost;
+                return (
+                  <div
+                    key={item.id}
+                    className="flex flex-col justify-between rounded border border-border bg-muted/20 p-3 text-center text-xs"
+                  >
+                    <div>
+                      <Gift className="mx-auto h-6 w-6 text-cc-green mb-1.5" />
+                      <p className="font-semibold text-foreground">{item.name}</p>
+                      <p className="text-[11px] text-muted-foreground">{item.category}</p>
+                      <p className="mt-1 font-bold text-cc-green">{item.cost} points</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      disabled={!canAfford}
+                      onClick={() => void redeemReward(pupil.id, item.id)}
+                      className="mt-2.5 h-7 text-[11px]"
+                    >
+                      Redeem
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+
+            {redeemed.length > 0 && (
+              <div className="border-t border-border pt-3">
+                <p className="text-xs font-bold text-foreground mb-2">Redeemed Items:</p>
+                <div className="flex flex-wrap gap-2">
+                  {redeemed.map((r, i) => (
+                    <span
+                      key={i}
+                      className="inline-flex items-center gap-1 rounded bg-muted px-2 py-1 text-xs text-muted-foreground"
+                    >
+                      <Star className="h-3 w-3 text-cc-gold" />
+                      {r.itemName} ({new Date(r.timestamp).toLocaleDateString("en-GB")})
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
       </div>
 
-      {/* Pupil / Parent Mobile App Preview Modal (Frames 23 & 24) */}
-      <Dialog open={accountPreview !== null} onOpenChange={(o) => !o && setAccountPreview(null)}>
-        <DialogContent className="max-w-sm p-0 overflow-hidden">
-          <DialogHeader className="bg-cc-blue px-4 py-3 text-primary-foreground">
-            <DialogTitle className="flex items-center justify-between text-base font-medium text-primary-foreground">
-              <span className="inline-flex items-center gap-2">
-                <Smartphone className="h-4 w-4" />
-                {accountPreview === "pupil" ? "Pupil App · Rewards Store" : "Parent App · Weekly Stats"}
-              </span>
+      {/* Pupil / Parent Account Preview Dialog */}
+      <Dialog open={Boolean(accountPreview)} onOpenChange={() => setAccountPreview(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {accountPreview === "pupil" ? "Pupil Account Access Code" : "Parent Account Invitation"}
             </DialogTitle>
           </DialogHeader>
 
           {accountPreview === "pupil" ? (
-            <div className="p-4 space-y-4">
-              <div className="flex items-center justify-between rounded bg-cc-surface p-3 border border-border">
-                <span className="text-sm font-medium text-foreground">Rewards Balance:</span>
-                <span className="rounded-full bg-cc-green px-3 py-1 text-xs font-bold text-primary-foreground">
-                  {Math.max(0, netScore)} points
+            <div className="space-y-4 text-xs">
+              <p className="text-muted-foreground">
+                Give this confidential access code to {pupil.firstName} to log into ClassCharts Pupil Portal:
+              </p>
+              <div className="rounded border border-cc-blue bg-blue-50/50 p-4 text-center">
+                <span className="text-2xl font-black tracking-wider text-cc-blue font-mono">
+                  HFS-{pupil.firstName.slice(0, 3).toUpperCase()}{pupil.year}9X
                 </span>
               </div>
-              <div className="space-y-2 max-h-80 overflow-y-auto">
-                {REWARD_STORE_ITEMS.map((item) => {
-                  const canAfford = netScore >= item.cost;
-                  const count = redeemed.filter((id) => id === item.id).length;
-                  return (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between gap-2 rounded border border-border p-3 text-xs"
-                    >
-                      <div>
-                        <p className="font-semibold text-foreground flex items-center gap-1.5">
-                          <Gift className="h-3.5 w-3.5 text-cc-orange" /> {item.name}
-                        </p>
-                        <p className="text-muted-foreground">
-                          {item.category} · {item.cost} pts {count > 0 ? `(Redeemed ×${count})` : ""}
-                        </p>
-                      </div>
-                      <Button
-                        size="sm"
-                        disabled={!canAfford}
-                        className="cc-btn-green h-7 text-xs"
-                        onClick={() => redeemReward(pupil.id, item.id, item.cost, item.name)}
-                      >
-                        Redeem
-                      </Button>
-                    </div>
-                  );
-                })}
-              </div>
+              <p className="text-muted-foreground text-[11px]">
+                Pupil login link: <code>https://www.classcharts.com/student/login</code>
+              </p>
             </div>
           ) : (
-            <div className="p-4 space-y-4">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-foreground">
-                  {pupil.firstName} {pupil.lastName} (Form {pupil.form})
+            <div className="space-y-4 text-xs">
+              <p className="text-muted-foreground">
+                Parent invitation code for {pupil.firstName}&apos;s parents / carers:
+              </p>
+              <div className="rounded border border-emerald-500 bg-emerald-50/50 p-4 text-center">
+                <span className="text-2xl font-black tracking-wider text-emerald-800 font-mono">
+                  P-HARG-{pupil.lastName.slice(0, 3).toUpperCase()}2026
                 </span>
-                <span className="text-cc-green-deep font-semibold">{pupil.shortTermPct}% positive</span>
               </div>
-              <WeeklyBehaviourChart events={pupilEvents} fallbackPupil={pupil} />
-              <p className="text-[11px] text-muted-foreground text-center">
-                Parents receive instant push notifications when positive awards or detentions are logged.
+              <p className="text-muted-foreground text-[11px]">
+                Parents can download the ClassCharts Parents app on iOS and Android or visit{" "}
+                <code>https://www.classcharts.com/parent/login</code>.
               </p>
             </div>
           )}
@@ -420,7 +476,6 @@ function PupilReportPage() {
         open={awardOpen}
         onOpenChange={setAwardOpen}
         pupilIds={[pupil.id]}
-        {...(primaryClass ? { classId: primaryClass.id } : {})}
       />
     </main>
   );
