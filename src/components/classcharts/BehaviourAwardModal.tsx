@@ -9,6 +9,9 @@ import {
   Star,
   Frown,
   Meh,
+  Smile,
+  Shield,
+  ShieldAlert,
   X,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -117,6 +120,9 @@ export function BehaviourAwardModal({
   const [trackers, setTrackers] = useState<WellbeingTracker[]>(DEFAULT_TRACKERS);
   const [selectedTracker] = useState<string>("none");
   const [wellbeingNote, setWellbeingNote] = useState("");
+  const [isWellbeingSafeguarding, setIsWellbeingSafeguarding] = useState(false);
+  const [wellbeingSafeguardingCategory, setWellbeingSafeguardingCategory] = useState("Neglect");
+  const [wellbeingRiskLevel, setWellbeingRiskLevel] = useState<"Low" | "Medium" | "High" | "Critical">("Medium");
 
   const [reporterStaff] = useState<string>(staffName || "Pastoral Lead");
   const [incidentDateTime] = useState<string>(() => new Date().toISOString().slice(0, 16));
@@ -139,6 +145,9 @@ export function BehaviourAwardModal({
     setOptionalDetention(false);
     setSelectedMood(null);
     setWellbeingNote("");
+    setIsWellbeingSafeguarding(false);
+    setWellbeingSafeguardingCategory("Neglect");
+    setWellbeingRiskLevel("Medium");
     setConcernReason("");
     setIsStaffAllegation(false);
   }, [open]);
@@ -216,14 +225,75 @@ export function BehaviourAwardModal({
     };
     const moodText = selectedMood !== null ? moodLabels[selectedMood] : "Unspecified";
     const trackerText = selectedTracker !== "none" ? `Tracker: ${selectedTracker}` : "General Check-in";
-    const noteContent = `[Wellbeing Check-in] Mood: ${moodText} (${selectedMood !== null ? (selectedMood > 0 ? "+" + selectedMood : selectedMood) : "N/A"}). ${trackerText}.${wellbeingNote.trim() ? " Note: " + wellbeingNote.trim() : ""}`;
 
-    await addNote(singlePupil.id, noteContent, "Pastoral");
-    toast.success("Wellbeing check-in saved", {
-      description: `${singlePupil.firstName} ${singlePupil.lastName}: ${moodText}`,
-    });
+    if (isWellbeingSafeguarding) {
+      // 1. Save confidential Safeguarding note
+      const noteContent = `[SAFEGUARDING CONCERN via Wellbeing] Mood: ${moodText} (${selectedMood !== null ? (selectedMood > 0 ? "+" + selectedMood : selectedMood) : "N/A"}). Category: ${wellbeingSafeguardingCategory} (Risk: ${wellbeingRiskLevel}). ${trackerText}.${wellbeingNote.trim() ? " Context: " + wellbeingNote.trim() : ""}`;
+      await addNote(singlePupil.id, noteContent, "Safeguarding");
+
+      // 2. Sync directly into MyConcern database store
+      const newConcern = {
+        id: `2026:${Math.floor(100 + Math.random() * 900)}`,
+        summary: `[Wellbeing Incident] Mood: ${moodText}. ${wellbeingNote.trim() || wellbeingSafeguardingCategory}`,
+        caseOwner: `${staffName || "Pastoral Lead"} (Logged via Wellbeing)`,
+        pupilName: `${singlePupil.firstName} ${singlePupil.lastName}`,
+        pupilId: singlePupil.id,
+        tutorGroup: singlePupil.form || "N/A",
+        categories: [wellbeingSafeguardingCategory, "Wellbeing Incident"],
+        location: classId || "Classroom Check-in",
+        dateTime: new Date().toLocaleDateString("en-GB") + " " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+        lastUpdated: new Date().toLocaleDateString("en-GB") + " " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+        status: "Open",
+        riskLevel: wellbeingRiskLevel,
+        associatedPeople: "Confidential record",
+      };
+
+      try {
+        const existing = JSON.parse(localStorage.getItem("hargrave_myconcern_entries") || "[]");
+        localStorage.setItem("hargrave_myconcern_entries", JSON.stringify([newConcern, ...existing]));
+      } catch (err) {
+        console.error("Failed to sync to MyConcern localStorage", err);
+      }
+
+      // 3. Also log 0-point Safeguarding event in ClassCharts activity feed
+      const safeType = behaviourTypes.find(
+        (b) => b.id === "safe-concern" || b.label.toLowerCase().includes("safeguarding")
+      );
+      if (safeType) {
+        try {
+          await awardBehaviour({
+            pupilIds: [singlePupil.id],
+            behaviourId: safeType.id,
+            ...(classId ? { classId } : {}),
+            comment: `[SAFEGUARDING CONCERN via Wellbeing] ${wellbeingSafeguardingCategory}: ${wellbeingNote.trim()}`,
+          });
+        } catch {
+          // Note is already stored
+        }
+      }
+
+      toast.warning("Safeguarding incident logged & forwarded to MyConcern", {
+        description: `${singlePupil.firstName} ${singlePupil.lastName} · Risk: ${wellbeingRiskLevel}`,
+        action: {
+          label: "View on MyConcern",
+          onClick: () => {
+            window.location.href = "/myconcern/dashboard";
+          },
+        },
+      });
+    } else {
+      // Standard Wellbeing Check-in
+      const noteContent = `[Wellbeing Check-in] Mood: ${moodText} (${selectedMood !== null ? (selectedMood > 0 ? "+" + selectedMood : selectedMood) : "N/A"}). ${trackerText}.${wellbeingNote.trim() ? " Note: " + wellbeingNote.trim() : ""}`;
+
+      await addNote(singlePupil.id, noteContent, "Pastoral");
+      toast.success("Wellbeing check-in saved", {
+        description: `${singlePupil.firstName} ${singlePupil.lastName}: ${moodText}`,
+      });
+    }
+
     setWellbeingNote("");
     setSelectedMood(null);
+    setIsWellbeingSafeguarding(false);
     onOpenChange(false);
   };
 
@@ -243,10 +313,40 @@ export function BehaviourAwardModal({
 
     for (const p of targets) {
       await addNote(p.id, content, "Safeguarding");
+
+      // Sync to MyConcern
+      const newConcern = {
+        id: `2026:${Math.floor(100 + Math.random() * 900)}`,
+        summary: concernReason.trim(),
+        caseOwner: `${reporterStaff} (DSL Log)`,
+        pupilName: `${p.firstName} ${p.lastName}`,
+        pupilId: p.id,
+        tutorGroup: p.form || "N/A",
+        categories: selectedConcerns.length > 0 ? selectedConcerns : ["General Concern"],
+        location: classId || "Pastoral Office",
+        dateTime: new Date().toLocaleDateString("en-GB") + " " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+        lastUpdated: new Date().toLocaleDateString("en-GB") + " " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+        status: "Open",
+        riskLevel: isStaffAllegation ? "Critical" : "High",
+        associatedPeople: allegationText ? "Staff member allegation" : "Confidential record",
+      };
+
+      try {
+        const existing = JSON.parse(localStorage.getItem("hargrave_myconcern_entries") || "[]");
+        localStorage.setItem("hargrave_myconcern_entries", JSON.stringify([newConcern, ...existing]));
+      } catch {
+        // Ignored
+      }
     }
 
     toast.warning("Safeguarding concern logged securely", {
-      description: `Target: ${pupilNames}. Stored in confidential pastoral register.`,
+      description: `Target: ${pupilNames}. Stored in confidential pastoral register & MyConcern.`,
+      action: {
+        label: "View on MyConcern",
+        onClick: () => {
+          window.location.href = "/myconcern/dashboard";
+        },
+      },
     });
     setConcernReason("");
     setIsStaffAllegation(false);
@@ -578,25 +678,10 @@ export function BehaviourAwardModal({
                       onChange={(e) => setCustomDate(e.target.value)}
                       className="rounded border border-input bg-background px-2 py-1 text-xs"
                     />
-                    <Button size="sm" variant="ghost" onClick={() => setChangeDateOpen(false)} className="h-7 text-xs">
-                      Close
-                    </Button>
                   </div>
                 )}
 
-                {selectedBehaviour.polarity === "negative" && (
-                  <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer pt-1">
-                    <input
-                      type="checkbox"
-                      checked={optionalDetention}
-                      onChange={(e) => setOptionalDetention(e.target.checked)}
-                      className="rounded border-input text-primary focus:ring-primary"
-                    />
-                    <span className="font-semibold text-cc-red">Book detention immediately after saving</span>
-                  </label>
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                   <div className="flex items-center gap-2">
                     <Button
                       size="sm"
@@ -883,26 +968,106 @@ export function BehaviourAwardModal({
               </div>
             </div>
 
+            {/* Safeguarding Concern Escalation Option */}
+            <div
+              className={`rounded-lg border-2 p-3 space-y-2.5 transition-colors ${
+                isWellbeingSafeguarding
+                  ? "border-[#008b99] bg-[#008b99]/10"
+                  : "border-border bg-muted/20"
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-2 cursor-pointer font-bold text-xs text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={isWellbeingSafeguarding}
+                    onChange={(e) => setIsWellbeingSafeguarding(e.target.checked)}
+                    className="h-4 w-4 rounded border-[#008b99] text-[#008b99] focus:ring-[#008b99]"
+                  />
+                  <ShieldAlert className="h-4 w-4 text-[#008b99]" />
+                  <span>Flag as Safeguarding Incident (Forward to MyConcern)</span>
+                </label>
+                {isWellbeingSafeguarding && (
+                  <span className="text-[10px] font-bold uppercase tracking-wider bg-[#008b99] text-white px-2 py-0.5 rounded-full">
+                    🛡️ MyConcern Sync Active
+                  </span>
+                )}
+              </div>
+
+              {isWellbeingSafeguarding && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs border-t border-[#008b99]/30">
+                  <div>
+                    <label className="font-semibold text-foreground text-[11px]">Concern Category</label>
+                    <select
+                      value={wellbeingSafeguardingCategory}
+                      onChange={(e) => setWellbeingSafeguardingCategory(e.target.value)}
+                      className="mt-1 w-full h-8 rounded border border-[#008b99]/40 bg-background px-2 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-[#008b99]"
+                    >
+                      {SAFEGUARDING_CONCERNS.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-semibold text-foreground text-[11px]">Risk Level</label>
+                    <select
+                      value={wellbeingRiskLevel}
+                      onChange={(e) => setWellbeingRiskLevel(e.target.value as "Low" | "Medium" | "High" | "Critical")}
+                      className="mt-1 w-full h-8 rounded border border-[#008b99]/40 bg-background px-2 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-[#008b99]"
+                    >
+                      <option value="Low">Low Risk (Pastoral Monitoring)</option>
+                      <option value="Medium">Medium Risk (DSL Review)</option>
+                      <option value="High">High Risk (Urgent Concern)</option>
+                      <option value="Critical">Critical (Immediate DSL / MASH Action)</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-muted-foreground">
-                Wellbeing Note (optional)
+                {isWellbeingSafeguarding ? "Safeguarding Incident Details & Notes" : "Wellbeing Note (optional)"}
               </label>
               <Textarea
-                placeholder="Add pastoral notes, discussion points, or observations..."
+                placeholder={
+                  isWellbeingSafeguarding
+                    ? "Provide accurate observations, disclosures, or physical/emotional signs for the Safeguarding Lead..."
+                    : "Add pastoral notes, discussion points, or observations..."
+                }
                 value={wellbeingNote}
                 onChange={(e) => setWellbeingNote(e.target.value)}
-                rows={2}
+                rows={isWellbeingSafeguarding ? 3 : 2}
                 className="text-xs resize-none"
               />
             </div>
 
-            <div className="flex justify-end pt-2">
+            <div className="flex items-center justify-between pt-2">
+              {isWellbeingSafeguarding ? (
+                <div className="flex items-center gap-1.5 text-[11px] text-[#008b99] font-medium">
+                  <ShieldAlert className="h-3.5 w-3.5" />
+                  <span>Will be stored in confidential safeguarding register &amp; MyConcern</span>
+                </div>
+              ) : (
+                <span />
+              )}
+
               <Button
                 size="sm"
                 onClick={handleSaveWellbeing}
-                className="h-9 px-6 bg-[#ff9800] hover:bg-[#e68900] text-white font-bold text-xs"
+                className={
+                  isWellbeingSafeguarding
+                    ? "h-9 px-5 bg-[#008b99] hover:bg-[#007380] text-white font-bold text-xs gap-1.5 shadow-sm"
+                    : "h-9 px-6 bg-[#ff9800] hover:bg-[#e68900] text-white font-bold text-xs shadow-sm"
+                }
               >
-                Save Wellbeing Check-in
+                {isWellbeingSafeguarding ? (
+                  <>
+                    <ShieldAlert className="h-4 w-4" /> Save Safeguarding &amp; Send to MyConcern
+                  </>
+                ) : (
+                  "Save Wellbeing Check-in"
+                )}
               </Button>
             </div>
           </div>
