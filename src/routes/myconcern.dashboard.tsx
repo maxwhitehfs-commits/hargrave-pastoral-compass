@@ -300,6 +300,15 @@ function MyConcernDashboardPage() {
       console.error(e);
     }
   };
+  // Keep MyConcern cases stored so incident report forms can attach to existing cases
+  useEffect(() => {
+    try {
+      localStorage.setItem("hargrave_myconcern_entries", JSON.stringify(concerns));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [concerns]);
+
 
   const saveStudentReports = (updated: StudentReport[]) => {
     setStudentReports(updated);
