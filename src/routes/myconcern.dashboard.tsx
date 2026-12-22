@@ -1197,6 +1197,14 @@ function MyConcernDashboardPage() {
                 >
                   + Log Meeting
                 </button>
+                                <Link
+                  to="/myconcern/incident-report"
+                  search={{ caseId: selectedConcern.id }}
+                  className="rounded bg-[#1f2244] px-2.5 py-1 font-bold text-white hover:bg-[#2d3166]"
+                >
+                  + Incident Report Form
+                </Link>
+
                 <button
                   type="button"
                   onClick={() => setConcernTab("bodymap")}
