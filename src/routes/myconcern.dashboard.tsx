@@ -1744,22 +1744,11 @@ function MyConcernDashboardPage() {
 
           <form onSubmit={handleCreateConcern} className="space-y-4 py-2 text-xs">
             <div className="grid grid-cols-2 gap-3">
-              <div>
+                          <div className="col-span-2">
                 <label className="block font-semibold uppercase tracking-wider text-slate-600 mb-1">Pupil</label>
-                <select
-                  value={selectedPupilId}
-                  onChange={(e) => setSelectedPupilId(e.target.value)}
-                  className="w-full rounded border border-slate-300 p-2 text-xs focus:border-[#008b99] focus:outline-hidden"
-                  required
-                >
-                  <option value="">Select Pupil...</option>
-                  {pupils.slice(0, 40).map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.firstName} {p.lastName} ({p.form})
-                    </option>
-                  ))}
-                </select>
+                <PupilPicker value={selectedPupilId} onChange={setSelectedPupilId} accent="#008b99" />
               </div>
+
 
               <div>
                 <label className="block font-semibold uppercase tracking-wider text-slate-600 mb-1">Primary Category</label>
