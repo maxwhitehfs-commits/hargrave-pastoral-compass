@@ -55,6 +55,8 @@ interface PersistedDelta {
   seatingOverrides: Record<string, DeskSlot[]>;
   dataFields: DataFieldConfig[];
   redeemedByPupil: Record<string, string[]>;
+  /** Maps "pupilId::subjectCode" (or "pupilId::shared") -> target classId */
+  classMoves: Record<string, string>;
 }
 
 const INITIAL_DELTA: PersistedDelta = {
@@ -62,6 +64,7 @@ const INITIAL_DELTA: PersistedDelta = {
   seatingOverrides: {},
   dataFields: DEFAULT_DATA_FIELDS,
   redeemedByPupil: {},
+  classMoves: {},
 };
 
 export type RoleInput = Omit<CustomRole, "id" | "slug" | "isSystem"> & { id?: string };
@@ -94,6 +97,11 @@ interface ClassChartsContextValue {
   can: (permission: RolePermissionKey) => boolean;
   getSeatingGrid: (classId: string) => DeskSlot[];
   setSeatingGrid: (classId: string, slots: DeskSlot[]) => void;
+  movePupilClass: (
+    pupilId: string,
+    fromClassId: string,
+    toClassId: string,
+  ) => { movedClasses: SchoolClass[]; isSharedMove: boolean };
   awardBehaviour: (params: {
     pupilIds: string[];
     behaviourId: string;
@@ -175,6 +183,7 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
           seatingOverrides: parsed.seatingOverrides ?? previous.seatingOverrides,
           dataFields: parsed.dataFields ?? previous.dataFields,
           redeemedByPupil: parsed.redeemedByPupil ?? previous.redeemedByPupil,
+          classMoves: parsed.classMoves ?? previous.classMoves,
         }));
       }
     } catch {
@@ -327,17 +336,47 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
   const behaviourTypesById = useMemo(() => new Map(behaviourTypes.map((item) => [item.id, item])), [behaviourTypes]);
   const staffById = useMemo(() => new Map(staff.map((item) => [item.id, item])), [staff]);
 
+  // Apply persisted pupil class/set moves on top of the generated school rosters
   const classes = useMemo(() => {
     const assignmentByClass = new Map<string, string>();
     for (const assignment of classAssignments) {
       if (!assignmentByClass.has(assignment.classId)) assignmentByClass.set(assignment.classId, assignment.staffId);
     }
-    return GENERATED_BASE.classes.map((schoolClass) => {
+
+    const baseClasses = GENERATED_BASE.classes.map((schoolClass) => {
       const staffId = assignmentByClass.get(schoolClass.id);
       const assignedStaff = staffId ? staffById.get(staffId) : undefined;
-      return assignedStaff ? { ...schoolClass, teacher: formatStaffFullName(assignedStaff) } : schoolClass;
+      return {
+        ...schoolClass,
+        pupilIds: [...schoolClass.pupilIds],
+        ...(assignedStaff ? { teacher: formatStaffFullName(assignedStaff) } : {}),
+      };
     });
-  }, [classAssignments, staffById]);
+
+    const moveEntries = Object.entries(delta.classMoves);
+    if (moveEntries.length === 0) return baseClasses;
+
+    const byId = new Map(baseClasses.map((c) => [c.id, c]));
+    for (const [moveKey, targetClassId] of moveEntries) {
+      const [pupilId, subjectCode] = moveKey.split("::");
+      if (!pupilId || !subjectCode) continue;
+      const target = byId.get(targetClassId);
+      if (!target) continue;
+
+      // Remove pupil from any other class of the same subjectCode & year
+      for (const cls of baseClasses) {
+        if (cls.year === target.year && cls.subjectCode === subjectCode && cls.id !== target.id) {
+          const idx = cls.pupilIds.indexOf(pupilId);
+          if (idx !== -1) cls.pupilIds.splice(idx, 1);
+        }
+      }
+      if (!target.pupilIds.includes(pupilId)) {
+        target.pupilIds.push(pupilId);
+      }
+    }
+
+    return baseClasses;
+  }, [classAssignments, delta.classMoves, staffById]);
 
   const classById = useMemo(() => new Map(classes.map((schoolClass) => [schoolClass.id, schoolClass])), [classes]);
 
@@ -349,6 +388,16 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
       else if (event.polarity === "negative") totals.negative += Math.abs(event.points);
       eventTotals.set(event.pupilId, totals);
     }
+
+    const pupilClassIds = new Map<string, string[]>();
+    for (const cls of classes) {
+      for (const pid of cls.pupilIds) {
+        const list = pupilClassIds.get(pid);
+        if (list) list.push(cls.id);
+        else pupilClassIds.set(pid, [cls.id]);
+      }
+    }
+
     return GENERATED_BASE.pupils.map((base) => {
       const mutation = delta.pupilMutations[base.id];
       const totals = eventTotals.get(base.id) ?? { positive: 0, negative: 0 };
@@ -358,6 +407,7 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
       const newShort = total > 0 ? Math.round((positivePoints / total) * 100) : base.shortTermPct;
       return {
         ...base,
+        classIds: pupilClassIds.get(base.id) ?? base.classIds,
         positivePoints,
         negativePoints,
         shortTermPct: Math.max(0, Math.min(100, newShort)),
@@ -365,7 +415,7 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
         pinned: mutation?.pinned ?? base.pinned,
       };
     });
-  }, [delta.pupilMutations, sharedEvents]);
+  }, [classes, delta.pupilMutations, sharedEvents]);
 
   const pupilById = useMemo(() => new Map(pupils.map((pupil) => [pupil.id, pupil])), [pupils]);
   const events = useMemo(
@@ -392,6 +442,86 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
   const setSeatingGrid = useCallback((classId: string, slots: DeskSlot[]) => {
     setDelta((previous) => ({ ...previous, seatingOverrides: { ...previous.seatingOverrides, [classId]: slots } }));
   }, []);
+
+  const movePupilClass = useCallback(
+    (pupilId: string, fromClassId: string, toClassId: string) => {
+      const fromCls = classById.get(fromClassId);
+      const toCls = classById.get(toClassId);
+      if (!fromCls || !toCls || fromCls.id === toCls.id) {
+        return { movedClasses: [], isSharedMove: false };
+      }
+
+      const pupil = pupilById.get(pupilId);
+      const pupilName = pupil ? `${pupil.firstName} ${pupil.lastName}` : "Pupil";
+
+      // If this subject belongs to the shared set group (Humanities, CS, French, Welsh),
+      // move the pupil to the matching band & set across ALL shared subjects together.
+      if (fromCls.sharedSetGroup && toCls.band && toCls.setNumber) {
+        const linkedTargets = classes.filter(
+          (c) =>
+            c.year === toCls.year &&
+            c.sharedSetGroup === fromCls.sharedSetGroup &&
+            c.band === toCls.band &&
+            c.setNumber === toCls.setNumber,
+        );
+        const oldLinkedIds = new Set(
+          classes
+            .filter(
+              (c) =>
+                c.year === fromCls.year &&
+                c.sharedSetGroup === fromCls.sharedSetGroup &&
+                c.id !== toCls.id,
+            )
+            .map((c) => c.id),
+        );
+
+        setDelta((previous) => {
+          const nextMoves = { ...previous.classMoves };
+          for (const target of linkedTargets) {
+            if (target.subjectCode) {
+              nextMoves[`${pupilId}::${target.subjectCode}`] = target.id;
+            }
+          }
+          // Clean up any saved seating overrides for the old linked classes
+          const nextSeating = { ...previous.seatingOverrides };
+          for (const oldId of oldLinkedIds) {
+            const grid = nextSeating[oldId];
+            if (grid) {
+              nextSeating[oldId] = grid.map((slot) =>
+                slot.kind === "pupil" && slot.pupilId === pupilId ? { kind: "empty" } : slot,
+              );
+            }
+          }
+          return { ...previous, classMoves: nextMoves, seatingOverrides: nextSeating };
+        });
+
+        toast.success(
+          `Moved ${pupilName} to ${toCls.year}${toCls.band}${toCls.setNumber} across all shared subjects (${linkedTargets.map((t) => t.subjectCode).join(", ")}).`,
+        );
+        return { movedClasses: linkedTargets, isSharedMove: true };
+      }
+
+      // Independent subject move
+      setDelta((previous) => {
+        const nextMoves = { ...previous.classMoves };
+        if (toCls.subjectCode) {
+          nextMoves[`${pupilId}::${toCls.subjectCode}`] = toCls.id;
+        }
+        const nextSeating = { ...previous.seatingOverrides };
+        const oldGrid = nextSeating[fromCls.id];
+        if (oldGrid) {
+          nextSeating[fromCls.id] = oldGrid.map((slot) =>
+            slot.kind === "pupil" && slot.pupilId === pupilId ? { kind: "empty" } : slot,
+          );
+        }
+        return { ...previous, classMoves: nextMoves, seatingOverrides: nextSeating };
+      });
+
+      toast.success(`Moved ${pupilName} from ${fromCls.code} to ${toCls.code}.`);
+      return { movedClasses: [toCls], isSharedMove: false };
+    },
+    [classById, classes, pupilById],
+  );
 
   const awardBehaviour = useCallback(async (params: { pupilIds: string[]; behaviourId: string; classId?: string; comment?: string }) => {
     const behaviour = behaviourTypesById.get(params.behaviourId);
@@ -793,6 +923,7 @@ export function ClassChartsProvider({ children }: { children: ReactNode }) {
     can: hasPermission,
     getSeatingGrid,
     setSeatingGrid,
+    movePupilClass,
     awardBehaviour,
     addNote,
     deleteEvent,
