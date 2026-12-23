@@ -2,19 +2,19 @@ import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
+  ArrowRightLeft,
   Bell,
   Briefcase,
   Calendar,
-  ChevronLeft,
-  ChevronRight,
   ClipboardList,
-  Home,
+  Link2,
   Search,
   Users,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useClassCharts } from "@/context/ClassChartsContext";
+import { SUBJECT_DEFS } from "@/data/schoolGenerator";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,54 +23,124 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { Pupil } from "@/types/classcharts";
+import type { Pupil, SchoolClass } from "@/types/classcharts";
+
+interface TimetableSlot {
+  time: string;
+  code: string;
+  room: string;
+}
 
 function SubjectBadge({ subject, isForm }: { subject: string; isForm: boolean }) {
   const s = subject.toLowerCase();
   if (isForm) {
     return (
-      <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-cc-blue bg-cc-blue-soft/30 text-cc-blue shadow-xs">
+      <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-md border-2 border-cc-blue bg-cc-blue-soft/30 text-cc-blue shadow-xs">
         <span className="text-base font-black tracking-wider">FORM</span>
+      </div>
+    );
+  }
+  if (s.includes("welsh") || s.includes("cymraeg")) {
+    return (
+      <div className="flex h-16 w-20 shrink-0 flex-col items-center justify-center rounded-md border-2 border-emerald-600 bg-red-50 text-red-700 shadow-xs">
+        <span className="text-lg font-black tracking-tight">CYM</span>
+        <span className="text-[9px] font-bold text-emerald-700">WELSH</span>
       </div>
     );
   }
   if (s.includes("math")) {
     return (
-      <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-[#e83e8c] bg-pink-50 text-[#e83e8c] shadow-xs">
+      <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-md border-2 border-[#e83e8c] bg-pink-50 text-[#e83e8c] shadow-xs">
         <span className="text-2xl font-black tracking-tight">1+2</span>
       </div>
     );
   }
   if (s.includes("eng")) {
     return (
-      <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-sky-500 bg-sky-50 text-sky-600 shadow-xs">
+      <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-md border-2 border-sky-500 bg-sky-50 text-sky-600 shadow-xs">
         <span className="text-2xl font-black italic tracking-tighter">AA</span>
       </div>
     );
   }
-  if (s.includes("geo") || s.includes("hist") || s.includes("hum") || s.includes("ps")) {
+  if (s.includes("computer")) {
     return (
-      <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-[#ff4757] bg-rose-50 text-[#ff4757] shadow-xs">
+      <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-md border-2 border-indigo-500 bg-indigo-50 text-indigo-700 shadow-xs">
+        <span className="text-lg font-black tracking-tight">&lt;/&gt;</span>
+      </div>
+    );
+  }
+  if (s.includes("tech")) {
+    return (
+      <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-md border-2 border-orange-500 bg-orange-50 text-orange-700 shadow-xs">
+        <span className="text-lg font-black tracking-tight">D&amp;T</span>
+      </div>
+    );
+  }
+  if (s.includes("french")) {
+    return (
+      <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-md border-2 border-blue-600 bg-blue-50 text-blue-700 shadow-xs">
+        <span className="text-lg font-black tracking-tight">FR</span>
+      </div>
+    );
+  }
+  if (s.includes("religious")) {
+    return (
+      <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-md border-2 border-violet-500 bg-violet-50 text-violet-700 shadow-xs">
+        <span className="text-lg font-black tracking-tight">RE</span>
+      </div>
+    );
+  }
+  if (s.includes("health") || s.includes("wellbeing")) {
+    return (
+      <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-md border-2 border-teal-500 bg-teal-50 text-teal-700 shadow-xs">
+        <span className="text-sm font-black tracking-tight">HWB</span>
+      </div>
+    );
+  }
+  if (s === "pe" || s.includes("physical") || s.includes("core pe")) {
+    return (
+      <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-md border-2 border-lime-600 bg-lime-50 text-lime-700 shadow-xs">
+        <span className="text-xl font-black tracking-tight">PE</span>
+      </div>
+    );
+  }
+  if (s.includes("geo") || s.includes("hist") || s.includes("hum")) {
+    return (
+      <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-md border-2 border-[#ff4757] bg-rose-50 text-[#ff4757] shadow-xs">
         <Briefcase className="h-8 w-8" />
       </div>
     );
   }
   if (s.includes("sci") || s.includes("bio") || s.includes("chem") || s.includes("phy")) {
     return (
-      <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-emerald-500 bg-emerald-50 text-emerald-600 shadow-xs">
-        <span className="text-2xl">⚗️</span>
+      <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-md border-2 border-emerald-500 bg-emerald-50 text-emerald-600 shadow-xs">
+        <span className="text-lg font-black tracking-tight">SCI</span>
       </div>
     );
   }
-  if (s.includes("art") || s.includes("mus") || s.includes("dra")) {
+  if (s.includes("drama")) {
     return (
-      <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-amber-500 bg-amber-50 text-amber-600 shadow-xs">
-        <span className="text-2xl">🎨</span>
+      <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-md border-2 border-fuchsia-500 bg-fuchsia-50 text-fuchsia-700 shadow-xs">
+        <span className="text-sm font-black tracking-tight">DRA</span>
+      </div>
+    );
+  }
+  if (s.includes("music")) {
+    return (
+      <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-md border-2 border-cyan-600 bg-cyan-50 text-cyan-700 shadow-xs">
+        <span className="text-sm font-black tracking-tight">MUS</span>
+      </div>
+    );
+  }
+  if (s.includes("art")) {
+    return (
+      <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-md border-2 border-amber-500 bg-amber-50 text-amber-700 shadow-xs">
+        <span className="text-sm font-black tracking-tight">ART</span>
       </div>
     );
   }
   return (
-    <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-primary/40 bg-primary/10 text-primary shadow-xs">
+    <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-md border-2 border-primary/40 bg-primary/10 text-primary shadow-xs">
       <span className="text-sm font-black uppercase">
         {subject.slice(0, 4)}
       </span>
@@ -78,12 +148,12 @@ function SubjectBadge({ subject, isForm }: { subject: string; isForm: boolean })
   );
 }
 
-const TIMETABLE_SLOTS = [
-  { time: "09:15 - 10:15", code: "11C/Gg1", room: "H1" },
-  { time: "10:15 - 11:15", code: "10C/Gg1", room: "H2" },
-  { time: "11:35 - 12:35", code: "11B/Hi1", room: "H1" },
-  { time: "12:35 - 13:35", code: "11B/Hi1", room: "H1" },
-  { time: "14:30 - 15:30", code: "9B/Ps", room: "H4" },
+const TIMETABLE_SLOTS: TimetableSlot[] = [
+  { time: "09:15 - 10:15", code: "10C1/Cy", room: "W1" },
+  { time: "10:15 - 11:15", code: "11C1/Ge", room: "G1" },
+  { time: "11:35 - 12:35", code: "9C1/Re", room: "H1" },
+  { time: "12:35 - 13:35", code: "10H2/Ma", room: "M2" },
+  { time: "14:30 - 15:30", code: "11C2/Cs", room: "IT2" },
 ];
 
 const WEEKDAYS = [
@@ -95,42 +165,113 @@ const WEEKDAYS = [
 ];
 
 export function ClassesHub() {
-  const [timetableSlots, setTimetableSlots] = useState(() => {
+  const [timetableSlots, setTimetableSlots] = useState<TimetableSlot[]>(() => {
     try {
       const saved = localStorage.getItem("hargrave_timetable_slots");
-      if (saved) return JSON.parse(saved);
-    } catch {}
+      if (saved) return JSON.parse(saved) as TimetableSlot[];
+    } catch {
+      // Ignore malformed saved timetable
+    }
     return TIMETABLE_SLOTS;
   });
   const [editTimetableOpen, setEditTimetableOpen] = useState(false);
 
-  const { classes, pupils } = useClassCharts();
+  const { classes, pupils, pupilById, movePupilClass } = useClassCharts();
   const [search, setSearch] = useState("");
   const [yearFilter, setYearFilter] = useState("all");
   const [kindFilter, setKindFilter] = useState("all");
+  const [bandFilter, setBandFilter] = useState("all");
+  const [setFilter, setSetFilter] = useState("all");
+  const [subjectFilter, setSubjectFilter] = useState("all");
   const [selectedDay, setSelectedDay] = useState(20);
   const [dateModalOpen, setDateModalOpen] = useState(false);
   const [customDateInput, setCustomDateInput] = useState("20/2/2026");
   const [activeDateDisplay, setActiveDateDisplay] = useState("February 20 2026");
 
-  const [announcementsOpen, setAnnouncementsOpen] = useState(false);
-  const [absenceOpen, setAbsenceOpen] = useState(false);
-  const [onReportPupil, setOnReportPupil] = useState<Pupil | null>(null);
+  // Move pupils between classes / sets modal state
+  const [editingClass, setEditingClass] = useState<SchoolClass | null>(null);
+  const [moveSearch, setMoveSearch] = useState("");
+  const [targetByPupil, setTargetByPupil] = useState<Record<string, string>>({});
+
+  const activeEditingClass = editingClass
+    ? classes.find((c) => c.id === editingClass.id) ?? editingClass
+    : null;
+
+  const destinationClasses = useMemo(() => {
+    if (!activeEditingClass || activeEditingClass.isForm || !activeEditingClass.subjectCode) {
+      return [];
+    }
+    return classes
+      .filter(
+        (c) =>
+          !c.isForm &&
+          c.year === activeEditingClass.year &&
+          c.subjectCode === activeEditingClass.subjectCode,
+      )
+      .sort((a, b) => {
+        const bandOrder = (b === "C" ? 0 : 1);
+        const aBand = a.band ? (a.band === "C" ? 0 : 1) : 2;
+        const bBand = b.band ? (b.band === "C" ? 0 : 1) : 2;
+        void bandOrder;
+        if (aBand !== bBand) return aBand - bBand;
+        return (a.setNumber ?? 9) - (b.setNumber ?? 9);
+      });
+  }, [activeEditingClass, classes]);
+
+  const editingPupils = useMemo(() => {
+    if (!activeEditingClass) return [];
+    const list = activeEditingClass.pupilIds
+      .map((id) => pupilById.get(id))
+      .filter((p): p is Pupil => Boolean(p));
+    if (!moveSearch.trim()) return list;
+    const q = moveSearch.toLowerCase();
+    return list.filter(
+      (p) =>
+        `${p.firstName} ${p.lastName}`.toLowerCase().includes(q) ||
+        p.form.toLowerCase().includes(q),
+    );
+  }, [activeEditingClass, moveSearch, pupilById]);
 
   const filtered = useMemo(() => {
-    return classes.filter((c) => {
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        if (!c.name.toLowerCase().includes(q) && !c.subject.toLowerCase().includes(q) && !c.room.toLowerCase().includes(q)) {
-          return false;
+    return classes
+      .filter((c) => {
+        if (search.trim()) {
+          const q = search.toLowerCase();
+          if (
+            !c.name.toLowerCase().includes(q) &&
+            !c.code.toLowerCase().includes(q) &&
+            !c.subject.toLowerCase().includes(q) &&
+            !c.room.toLowerCase().includes(q)
+          ) {
+            return false;
+          }
         }
-      }
-      if (yearFilter !== "all" && String(c.year) !== yearFilter) return false;
-      if (kindFilter === "forms" && !c.isFormGroup) return false;
-      if (kindFilter === "subjects" && c.isFormGroup) return false;
-      return true;
-    });
-  }, [classes, search, yearFilter, kindFilter]);
+        if (yearFilter !== "all" && String(c.year) !== yearFilter) return false;
+        if (kindFilter === "forms" && !c.isForm) return false;
+        if (kindFilter === "subjects" && c.isForm) return false;
+        if (bandFilter !== "all" && c.band !== bandFilter) return false;
+        if (setFilter !== "all" && String(c.setNumber ?? "") !== setFilter) return false;
+        if (subjectFilter !== "all" && c.subjectCode !== subjectFilter) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        if (a.year !== b.year) return a.year - b.year;
+        if (a.isForm !== b.isForm) return a.isForm ? -1 : 1;
+        if (a.subjectCode !== b.subjectCode) {
+          return (a.subjectCode ?? "").localeCompare(b.subjectCode ?? "");
+        }
+        const aBand = a.band === "C" ? 0 : a.band === "H" ? 1 : 2;
+        const bBand = b.band === "C" ? 0 : b.band === "H" ? 1 : 2;
+        if (aBand !== bBand) return aBand - bBand;
+        return (a.setNumber ?? 9) - (b.setNumber ?? 9);
+      });
+  }, [classes, search, yearFilter, kindFilter, bandFilter, setFilter, subjectFilter]);
+
+  const openEditClass = (cls: SchoolClass) => {
+    setEditingClass(cls);
+    setMoveSearch("");
+    setTargetByPupil({});
+  };
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-4 space-y-4">
@@ -177,9 +318,9 @@ export function ClassesHub() {
           </div>
         </div>
 
-        <div className="border-t lg:border-t-0 lg:border-l border-border pt-4 lg:pt-0 lg:pl-6 overflow-x-auto mt-4">
+        <div className="border-t border-border pt-4 overflow-x-auto mt-4">
           <div className="flex items-center gap-6 min-w-max">
-            {timetableSlots.map((slot: any, idx: number) => (
+            {timetableSlots.map((slot, idx) => (
               <div key={idx} className="flex flex-col text-center">
                 <span className="text-[11px] font-semibold text-muted-foreground">
                   {slot.time}
@@ -196,19 +337,35 @@ export function ClassesHub() {
               onClick={() => setEditTimetableOpen(true)}
               className="text-xs font-bold text-muted-foreground hover:text-foreground h-8 px-2 self-center border border-dashed border-border"
             >
-              ⚙️ Customise
+              Customise
             </Button>
           </div>
         </div>
       </div>
 
-      {/* QUICK-ACTION BAR */}
+      {/* BAND / SHARED-SET INFO STRIP */}
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 px-3.5 py-2 text-xs text-muted-foreground">
+        <Link2 className="h-3.5 w-3.5 text-primary shrink-0" />
+        <span>
+          <strong className="text-foreground">Shared sets:</strong> History, Geography, RE, Computer Science, French &amp; Welsh move together.
+        </span>
+        <span className="hidden sm:inline text-border">·</span>
+        <span>
+          <strong className="text-foreground">Years 7–9:</strong> C &amp; H bands randomised (3 sets each).
+        </span>
+        <span className="hidden sm:inline text-border">·</span>
+        <span>
+          <strong className="text-foreground">Years 10–11 (GCSE):</strong> C band is <strong className="text-foreground">Higher</strong>, H band is <strong className="text-foreground">Foundation</strong>.
+        </span>
+      </div>
+
+      {/* QUICK-ACTION BAR & FILTERS */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setAnnouncementsOpen(true)}
+            onClick={() => toast.info("3 pastoral announcements active")}
             className="gap-1.5 text-xs font-bold"
           >
             <Bell className="h-3.5 w-3.5 text-amber-500" />
@@ -217,22 +374,20 @@ export function ClassesHub() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setAbsenceOpen(true)}
+            onClick={() => toast.info("5 parent absences logged today")}
             className="gap-1.5 text-xs font-bold"
           >
             <AlertTriangle className="h-3.5 w-3.5 text-rose-500" />
             Parent Absences (5)
           </Button>
           {pupils.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setOnReportPupil(pupils[0] ?? null)}
-              className="gap-1.5 text-xs font-bold text-amber-800 bg-amber-50/70 border-amber-300"
+            <Link
+              to="/pupils"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50/70 px-3 text-xs font-bold text-amber-800 hover:bg-amber-100"
             >
               <ClipboardList className="h-3.5 w-3.5 text-amber-600" />
               On-Report Card
-            </Button>
+            </Link>
           )}
         </div>
 
@@ -255,8 +410,40 @@ export function ClassesHub() {
             <option value="7">Year 7</option>
             <option value="8">Year 8</option>
             <option value="9">Year 9</option>
-            <option value="10">Year 10</option>
-            <option value="11">Year 11</option>
+            <option value="10">Year 10 (GCSE)</option>
+            <option value="11">Year 11 (GCSE)</option>
+          </select>
+          <select
+            value={subjectFilter}
+            onChange={(e) => setSubjectFilter(e.target.value)}
+            className="h-8 rounded-md border border-border bg-background px-2 text-xs font-semibold"
+          >
+            <option value="all">All Subjects</option>
+            {SUBJECT_DEFS.map((s) => (
+              <option key={s.code} value={s.code}>
+                {s.ks3Name}
+                {s.sharedSetGroup ? " (Shared)" : ""}
+              </option>
+            ))}
+          </select>
+          <select
+            value={bandFilter}
+            onChange={(e) => setBandFilter(e.target.value)}
+            className="h-8 rounded-md border border-border bg-background px-2 text-xs font-semibold"
+          >
+            <option value="all">All Bands</option>
+            <option value="C">C Band (Y10+ Higher)</option>
+            <option value="H">H Band (Y10+ Foundation)</option>
+          </select>
+          <select
+            value={setFilter}
+            onChange={(e) => setSetFilter(e.target.value)}
+            className="h-8 rounded-md border border-border bg-background px-2 text-xs font-semibold"
+          >
+            <option value="all">All Sets</option>
+            <option value="1">Set 1</option>
+            <option value="2">Set 2</option>
+            <option value="3">Set 3</option>
           </select>
           <select
             value={kindFilter}
@@ -275,7 +462,7 @@ export function ClassesHub() {
         {/* ALL PUPILS SPECIAL CARD */}
         <div className="flex flex-col justify-between rounded-lg border border-border bg-card p-4 shadow-xs">
           <div className="flex items-start gap-4">
-            <div className="flex h-16 w-20 items-center justify-center rounded-md border-2 border-emerald-500 bg-emerald-50 text-emerald-600 shadow-xs">
+            <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-md border-2 border-emerald-500 bg-emerald-50 text-emerald-600 shadow-xs">
               <Users className="h-8 w-8" />
             </div>
             <div>
@@ -284,6 +471,9 @@ export function ClassesHub() {
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Pupils: {pupils.length}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Showing {filtered.length} of {classes.length} classes
               </p>
             </div>
           </div>
@@ -312,17 +502,43 @@ export function ClassesHub() {
             className="flex flex-col justify-between rounded-lg border border-border bg-card p-4 shadow-xs hover:shadow-md transition-shadow"
           >
             <div className="flex items-start gap-4">
-              <SubjectBadge subject={cls.subject} isForm={cls.isFormGroup} />
+              <SubjectBadge subject={cls.subject} isForm={cls.isForm} />
               <div className="min-w-0 flex-1">
-                <h3 className="text-lg font-bold text-foreground leading-tight truncate">
+                <h3 className="text-base font-bold text-foreground leading-tight line-clamp-2">
                   {cls.name}
                 </h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Pupils: {cls.pupilIds.length}/0
+                <p className="text-xs text-muted-foreground mt-1">
+                  Pupils: {cls.pupilIds.length} · Room: {cls.room}
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  Room: {cls.room}
-                </p>
+                {!cls.isForm && (
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {cls.band && cls.setNumber && (
+                      <span
+                        className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                          cls.bandTier === "Higher"
+                            ? "bg-indigo-100 text-indigo-800"
+                            : cls.bandTier === "Foundation"
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-muted text-foreground"
+                        }`}
+                      >
+                        {cls.band} Band · Set {cls.setNumber}
+                        {cls.bandTier ? ` (${cls.bandTier})` : ""}
+                      </span>
+                    )}
+                    {cls.isGcse && (
+                      <span className="inline-flex items-center rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                        GCSE
+                      </span>
+                    )}
+                    {cls.sharedSetGroup && (
+                      <span className="inline-flex items-center gap-0.5 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-sky-800">
+                        <Link2 className="h-2.5 w-2.5" />
+                        Shared set
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -342,17 +558,123 @@ export function ClassesHub() {
                   Reports
                 </Link>
               </div>
-              <button
-                type="button"
-                onClick={() => toast.info(`Managing ${cls.name} settings`)}
-                className="text-xs font-semibold text-rose-600 hover:text-rose-700"
-              >
-                Edit class
-              </button>
+              {!cls.isForm && (
+                <button
+                  type="button"
+                  onClick={() => openEditClass(cls)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700"
+                >
+                  <ArrowRightLeft className="h-3 w-3" />
+                  Edit class
+                </button>
+              )}
             </div>
           </div>
         ))}
       </div>
+
+      {/* MOVE PUPILS BETWEEN CLASSES / SETS DIALOG */}
+      <Dialog open={Boolean(activeEditingClass)} onOpenChange={(open) => !open && setEditingClass(null)}>
+        <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold">
+              Manage Set — {activeEditingClass?.name}
+            </DialogTitle>
+          </DialogHeader>
+
+          {activeEditingClass?.sharedSetGroup && (
+            <div className="flex items-start gap-2 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">
+              <Link2 className="h-4 w-4 shrink-0 text-sky-600 mt-0.5" />
+              <p>
+                <strong>Shared set group:</strong> Moving a pupil here automatically moves them in{" "}
+                <strong>History, Geography, RE, Computer Science, French, and Welsh</strong> to the matching band and set.
+              </p>
+            </div>
+          )}
+
+          {activeEditingClass?.isGcse && (
+            <p className="text-xs text-muted-foreground">
+              Year {activeEditingClass.year} GCSE banding: <strong>C Band (C1–C3) is Higher</strong>,{" "}
+              <strong>H Band (H1–H3) is Foundation</strong>.
+            </p>
+          )}
+
+          <div className="relative">
+            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              value={moveSearch}
+              onChange={(e) => setMoveSearch(e.target.value)}
+              placeholder="Search pupils in this class..."
+              className="h-8 pl-8 text-xs"
+            />
+          </div>
+
+          <div className="flex-1 overflow-y-auto divide-y divide-border rounded-md border border-border">
+            {editingPupils.length === 0 ? (
+              <p className="p-4 text-center text-xs text-muted-foreground">
+                No pupils match your search.
+              </p>
+            ) : (
+              editingPupils.map((pupil) => {
+                const options = destinationClasses.filter((d) => d.id !== activeEditingClass?.id);
+                const selectedTarget = targetByPupil[pupil.id] ?? options[0]?.id ?? "";
+                return (
+                  <div
+                    key={pupil.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs hover:bg-muted/40"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-bold text-foreground">
+                        {pupil.firstName} {pupil.lastName}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Form {pupil.form} · Target {pupil.targetLevel}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={selectedTarget}
+                        onChange={(e) =>
+                          setTargetByPupil((prev) => ({
+                            ...prev,
+                            [pupil.id]: e.target.value,
+                          }))
+                        }
+                        className="h-8 rounded-md border border-border bg-background px-2 text-xs font-semibold"
+                      >
+                        {options.map((dest) => (
+                          <option key={dest.id} value={dest.id}>
+                            {dest.code}
+                            {dest.bandTier ? ` (${dest.bandTier})` : ""} · {dest.pupilIds.length} pupils
+                          </option>
+                        ))}
+                      </select>
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-8 text-xs font-bold"
+                        disabled={!selectedTarget || !activeEditingClass}
+                        onClick={() => {
+                          if (!activeEditingClass || !selectedTarget) return;
+                          movePupilClass(pupil.id, activeEditingClass.id, selectedTarget);
+                        }}
+                      >
+                        Move
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <div className="flex justify-end pt-2">
+            <Button size="sm" variant="outline" onClick={() => setEditingClass(null)} className="text-xs font-bold">
+              Done
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* TIMETABLE CUSTOMISATION DIALOG */}
       <Dialog open={editTimetableOpen} onOpenChange={setEditTimetableOpen}>
@@ -361,7 +683,7 @@ export function ClassesHub() {
             <DialogTitle className="text-base font-bold">Customise Your Timetable</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-2 max-h-[60vh] overflow-y-auto">
-            {timetableSlots.map((slot: any, idx: number) => (
+            {timetableSlots.map((slot, idx) => (
               <div key={idx} className="flex items-center gap-2 p-2 border border-border rounded-lg bg-muted/20">
                 <div className="flex-1 space-y-1">
                   <Input
@@ -370,7 +692,9 @@ export function ClassesHub() {
                     className="h-8 text-xs font-mono"
                     onChange={(e) => {
                       const updated = [...timetableSlots];
-                      updated[idx] = { ...updated[idx], time: e.target.value };
+                      const current = updated[idx];
+                      if (!current) return;
+                      updated[idx] = { ...current, time: e.target.value };
                       setTimetableSlots(updated);
                       localStorage.setItem("hargrave_timetable_slots", JSON.stringify(updated));
                     }}
@@ -378,22 +702,26 @@ export function ClassesHub() {
                   <div className="flex gap-2">
                     <Input
                       value={slot.code}
-                      placeholder="Class (e.g. 11C/Gg1)"
+                      placeholder="Class (e.g. 10C1/Cy)"
                       className="h-8 text-xs font-bold flex-1"
                       onChange={(e) => {
                         const updated = [...timetableSlots];
-                        updated[idx] = { ...updated[idx], code: e.target.value };
+                        const current = updated[idx];
+                        if (!current) return;
+                        updated[idx] = { ...current, code: e.target.value };
                         setTimetableSlots(updated);
                         localStorage.setItem("hargrave_timetable_slots", JSON.stringify(updated));
                       }}
                     />
                     <Input
                       value={slot.room}
-                      placeholder="Room (e.g. H1)"
+                      placeholder="Room (e.g. W1)"
                       className="h-8 text-xs w-24"
                       onChange={(e) => {
                         const updated = [...timetableSlots];
-                        updated[idx] = { ...updated[idx], room: e.target.value };
+                        const current = updated[idx];
+                        if (!current) return;
+                        updated[idx] = { ...current, room: e.target.value };
                         setTimetableSlots(updated);
                         localStorage.setItem("hargrave_timetable_slots", JSON.stringify(updated));
                       }}
@@ -406,7 +734,7 @@ export function ClassesHub() {
                   size="sm"
                   className="text-rose-600 hover:text-rose-700 h-8 w-8 p-0"
                   onClick={() => {
-                    const updated = timetableSlots.filter((_: any, i: number) => i !== idx);
+                    const updated = timetableSlots.filter((_, i) => i !== idx);
                     setTimetableSlots(updated);
                     localStorage.setItem("hargrave_timetable_slots", JSON.stringify(updated));
                   }}
@@ -422,7 +750,7 @@ export function ClassesHub() {
               size="sm"
               className="w-full text-xs font-bold"
               onClick={() => {
-                const updated = [...timetableSlots, { time: "15:30 - 16:30", code: "Form 7A", room: "H1" }];
+                const updated = [...timetableSlots, { time: "15:30 - 16:30", code: "Form 7A", room: "T71" }];
                 setTimetableSlots(updated);
                 localStorage.setItem("hargrave_timetable_slots", JSON.stringify(updated));
               }}
