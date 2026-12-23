@@ -22,6 +22,7 @@ export function TopNavBar() {
     { label: "ACTIVITY", to: "/activity" as const, match: (path: string) => path.startsWith("/activity") },
     { label: "PUPILS", to: "/pupils" as const, match: (path: string) => path.startsWith("/pupils") },
     { label: "DETENTIONS", to: "/detentions" as const, match: (path: string) => path.startsWith("/detentions") },
+    { label: "INCIDENTS", to: "/incident-reports" as const, match: (path: string) => path.startsWith("/incident-reports") },
     ...(can("view_analytics") ? [{ label: "ANALYTICS", to: "/analytics" as const, match: (path: string) => path.startsWith("/analytics") }] : []),
   ];
   const canOpenSettings = can("manage_staff") || can("manage_rules") || can("manage_policy");
@@ -170,6 +171,7 @@ export function TopNavBar() {
             <li><strong className="text-gray-900">My classes:</strong> Open your assigned forms and subject classes.</li>
             <li><strong className="text-gray-900">Awards:</strong> Click a pupil to award positive or negative behaviour, or use Award Multiple.</li>
             <li><strong className="text-gray-900">Seating plans:</strong> Use Rearrange or drag desks to position pupils in your room.</li>
+            <li><strong className="text-gray-900">Incidents:</strong> Fill in a student or staff incident report on screen, or print a blank sheet.</li>
             <li><strong className="text-gray-900">End Class:</strong> Review positive/negative distribution and trends before saving.</li>
           </ul>
         </DialogContent>
