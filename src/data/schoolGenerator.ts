@@ -1,10 +1,13 @@
 import type {
+  BandLetter,
   BehaviourEvent,
   DeskSlot,
   HouseName,
   Pupil,
   PupilNote,
   SchoolClass,
+  SetNumber,
+  SharedSetGroupId,
   TargetLevel,
   YearGroup,
 } from "@/types/classcharts";
@@ -52,25 +55,131 @@ const STAFF_NAMES = [
   "Mr B Shaw", "Ms R Price", "Mr L Fletcher", "Mrs J Armstrong", "Mr M White",
 ];
 
-const SUBJECT_DEFS = [
-  { code: "Re", name: "Religious Education", rooms: ["H1", "H2", "H3", "Standard Room"] },
-  { code: "Ma", name: "Mathematics", rooms: ["M1", "M2", "M3", "M4"] },
-  { code: "En", name: "English", rooms: ["E1", "E2", "E3", "E4"] },
-  { code: "Sc", name: "Science", rooms: ["B1", "S1", "S2", "S3"] },
-  { code: "Hi", name: "History", rooms: ["H4", "H5", "H6"] },
-  { code: "Ge", name: "Geography", rooms: ["G1", "G2", "G3"] },
-  { code: "Co", name: "Computing", rooms: ["IT1", "IT2", "IT3"] },
-  { code: "Fr", name: "French", rooms: ["L1", "L2", "L3"] },
+export const SHARED_SET_GROUP_ID: SharedSetGroupId = "hum_cs_mfl_welsh";
+
+export interface SubjectDef {
+  code: string;
+  ks3Name: string;
+  gcseName: string;
+  rooms: readonly string[];
+  sharedSetGroup?: SharedSetGroupId;
+}
+
+export const SUBJECT_DEFS: readonly SubjectDef[] = [
+  // Shared-set subjects: Humanities, Computer Science, French, Welsh
+  {
+    code: "Hi",
+    ks3Name: "History",
+    gcseName: "GCSE History",
+    rooms: ["H4", "H5", "H6"],
+    sharedSetGroup: SHARED_SET_GROUP_ID,
+  },
+  {
+    code: "Ge",
+    ks3Name: "Geography",
+    gcseName: "GCSE Geography",
+    rooms: ["G1", "G2", "G3"],
+    sharedSetGroup: SHARED_SET_GROUP_ID,
+  },
+  {
+    code: "Re",
+    ks3Name: "Religious Education",
+    gcseName: "GCSE Religious Studies",
+    rooms: ["H1", "H2", "H3"],
+    sharedSetGroup: SHARED_SET_GROUP_ID,
+  },
+  {
+    code: "Cs",
+    ks3Name: "Computer Science",
+    gcseName: "GCSE Computer Science",
+    rooms: ["IT1", "IT2", "IT3"],
+    sharedSetGroup: SHARED_SET_GROUP_ID,
+  },
+  {
+    code: "Fr",
+    ks3Name: "French",
+    gcseName: "GCSE French",
+    rooms: ["L1", "L2", "L3"],
+    sharedSetGroup: SHARED_SET_GROUP_ID,
+  },
+  {
+    code: "Cy",
+    ks3Name: "Welsh",
+    gcseName: "GCSE Welsh Second Language",
+    rooms: ["W1", "W2", "W3"],
+    sharedSetGroup: SHARED_SET_GROUP_ID,
+  },
+
+  // Independent subjects (still organised into C & H bands, 3 sets each)
+  {
+    code: "En",
+    ks3Name: "English",
+    gcseName: "GCSE English Language & Literature",
+    rooms: ["E1", "E2", "E3", "E4"],
+  },
+  {
+    code: "Ma",
+    ks3Name: "Mathematics",
+    gcseName: "GCSE Mathematics & Numeracy",
+    rooms: ["M1", "M2", "M3", "M4"],
+  },
+  {
+    code: "Sc",
+    ks3Name: "Science",
+    gcseName: "GCSE Science",
+    rooms: ["S1", "S2", "S3", "B1"],
+  },
+  {
+    code: "Te",
+    ks3Name: "Technology",
+    gcseName: "GCSE Design & Technology",
+    rooms: ["T1", "T2", "DT1"],
+  },
+  {
+    code: "Ad",
+    ks3Name: "Art and Design",
+    gcseName: "GCSE Art and Design",
+    rooms: ["A1", "A2"],
+  },
+  {
+    code: "Dr",
+    ks3Name: "Drama",
+    gcseName: "GCSE Drama",
+    rooms: ["DR1", "Hall"],
+  },
+  {
+    code: "Hw",
+    ks3Name: "Health and Wellbeing",
+    gcseName: "GCSE Health & Wellbeing",
+    rooms: ["HW1", "HW2"],
+  },
+  {
+    code: "Pe",
+    ks3Name: "PE",
+    gcseName: "Core PE",
+    rooms: ["Gym", "Sports Hall", "Field"],
+  },
+  {
+    code: "Mu",
+    ks3Name: "Music",
+    gcseName: "GCSE Music",
+    rooms: ["MU1", "MU2"],
+  },
 ] as const;
+
+export const SHARED_SET_SUBJECT_CODES: ReadonlySet<string> = new Set(
+  SUBJECT_DEFS.filter((s) => s.sharedSetGroup === SHARED_SET_GROUP_ID).map((s) => s.code),
+);
 
 const FORM_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"] as const;
 const HOUSES: HouseName[] = ["Oak", "Ash", "Elm", "Beech"];
+const BANDS: readonly BandLetter[] = ["C", "H"];
+const SET_NUMBERS: readonly SetNumber[] = [1, 2, 3];
 const TARGET_LEVELS: TargetLevel[] = [
   "3A", "4C", "4B", "4A", "5C", "5B", "5A", "6C", "6B", "6A", "7B", "8C",
 ];
 const YEARS: YearGroup[] = [7, 8, 9, 10, 11];
 
-// Featured video pupils placed into Year 9 so 9Y3/Re matches the video closely
 const VIDEO_CAMEOS: Array<{ firstName: string; lastName: string; form: string; level: TargetLevel; score: number }> = [
   { firstName: "Jose", lastName: "Bandaras", form: "9A", level: "4A", score: 41 },
   { firstName: "Roshni", lastName: "Patel", form: "9A", level: "4B", score: 43 },
@@ -78,7 +187,7 @@ const VIDEO_CAMEOS: Array<{ firstName: string; lastName: string; form: string; l
   { firstName: "Kara", lastName: "Copper", form: "9B", level: "4C", score: 73 },
   { firstName: "Tiffany", lastName: "Donaghan", form: "9C", level: "4B", score: 62 },
   { firstName: "Rebecca", lastName: "Cantabrigian", form: "9C", level: "3A", score: 40 },
-  { firstName: "Hilda", lastName: "Carter", form: "9C", level: "3C" as TargetLevel, score: 73 },
+  { firstName: "Hilda", lastName: "Carter", form: "9C", level: "3A", score: 73 },
   { firstName: "Stephanie", lastName: "Delori", form: "9D", level: "5C", score: 74 },
   { firstName: "Patricia", lastName: "Dubling", form: "9D", level: "8C", score: 59 },
   { firstName: "Wesley", lastName: "Anderton", form: "9D", level: "5C", score: 68 },
@@ -104,13 +213,22 @@ export interface GeneratedSchool {
 
 const BASE_NOW = new Date("2026-12-02T14:30:00Z").getTime();
 
+function shuffleInPlace<T>(arr: T[], rand: () => number): T[] {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = arr[i]!;
+    arr[i] = arr[j]!;
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
 export function generateSchoolData(): GeneratedSchool {
   const rand = mulberry32(20261202);
   const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(rand() * arr.length)]!;
 
   const pupils: Pupil[] = [];
   const classes: SchoolClass[] = [];
-  const formClassesByKey = new Map<string, SchoolClass>();
 
   // 1. Create 40 Form Groups (8 per year x 5 years) and 1,200 Pupils (30 per form)
   let pupilCounter = 1;
@@ -137,7 +255,6 @@ export function generateSchoolData(): GeneratedSchool {
         cols: 8,
       };
       classes.push(formClass);
-      formClassesByKey.set(formCode, formClass);
 
       for (let seat = 0; seat < 30; seat++) {
         const id = `p-${String(pupilCounter).padStart(4, "0")}`;
@@ -159,17 +276,14 @@ export function generateSchoolData(): GeneratedSchool {
           baseNegative = basePositive - c.score;
         }
 
-        // Create realistic deteriorating & improving cohorts for pastoral analytics
         const cohortRoll = rand();
         let longTermPct: number;
         let shortTermPct: number;
         if (cohortRoll < 0.04) {
-          // Deteriorating behaviour (needs pastoral support)
           longTermPct = Math.floor(78 + rand() * 18);
           shortTermPct = Math.floor(24 + rand() * 32);
           baseNegative += Math.floor(10 + rand() * 16);
         } else if (cohortRoll < 0.09) {
-          // Improving behaviour (matches frame 26: short-term 95-100%, long-term 45-60%)
           longTermPct = Math.floor(44 + rand() * 18);
           shortTermPct = Math.floor(94 + rand() * 7);
           basePositive += Math.floor(12 + rand() * 18);
@@ -219,88 +333,125 @@ export function generateSchoolData(): GeneratedSchool {
     }
   }
 
-  // 2. Assign all 1,200 pupils into random subject classes per year group
-  // Each year (240 pupils) is split across 8 subject classes per core band (16 classes/year = 80 subject classes)
+  // 2. Assign every year group (240 pupils) into C Band (120) and H Band (120), 3 sets of 40 each.
+  // - KS3 (Years 7-9): C & H bands are parallel and randomised.
+  // - KS4 / GCSE (Years 10-11): C Band is Higher (above H Band); H Band is Foundation.
+  // - Humanities (Hi, Ge, Re), Computer Science (Cs), French (Fr) and Welsh (Cy) share identical sets.
   const pupilMap = new Map<string, Pupil>();
   for (const p of pupils) pupilMap.set(p.id, p);
 
+  const targetRank = (lvl: TargetLevel): number => TARGET_LEVELS.indexOf(lvl);
+
   for (const year of YEARS) {
+    const isGcse = year >= 10;
     const yearPupils = pupils.filter((p) => p.year === year);
 
-    // 2 random subject bands per year covering all 8 subjects (each pupil gets ~6 random classes!)
-    for (let sIdx = 0; sIdx < SUBJECT_DEFS.length; sIdx++) {
-      const subj = SUBJECT_DEFS[sIdx]!;
-      // Shuffle year pupils deterministically for this subject
-      const shuffled = [...yearPupils];
-      for (let i = shuffled.length - 1; i > 0; i--) {
-        const j = Math.floor(rand() * (i + 1));
-        const tmp = shuffled[i]!;
-        shuffled[i] = shuffled[j]!;
-        shuffled[j] = tmp;
-      }
+    let bandCPupils: Pupil[];
+    let bandHPupils: Pupil[];
 
-      // Put Year 9 cameo pupils first into 9Y3/Re so it feels exactly like the video
-      if (year === 9 && subj.code === "Re") {
-        const cameoSet = new Set(VIDEO_CAMEOS.map((c) => `${c.firstName} ${c.lastName}`));
-        shuffled.sort((a, b) => {
+    if (isGcse) {
+      // Once in Year 10, C Band is higher than H Band
+      const ranked = [...yearPupils].sort((a, b) => {
+        const diff = targetRank(b.targetLevel) - targetRank(a.targetLevel);
+        if (diff !== 0) return diff;
+        return b.longTermPct - a.longTermPct;
+      });
+      bandCPupils = ranked.slice(0, 120);
+      bandHPupils = ranked.slice(120, 240);
+    } else {
+      // Years 7-9: randomised C & H bands
+      const shuffled = shuffleInPlace([...yearPupils], rand);
+      bandCPupils = shuffled.slice(0, 120);
+      bandHPupils = shuffled.slice(120, 240);
+    }
+
+    // Build shared cohort sets (used by History, Geography, RE, Computer Science, French & Welsh)
+    const sharedC = shuffleInPlace([...bandCPupils], rand);
+    const sharedH = shuffleInPlace([...bandHPupils], rand);
+    if (year === 9) {
+      const cameoSet = new Set(VIDEO_CAMEOS.map((c) => `${c.firstName} ${c.lastName}`));
+      const prioritizeCameos = (list: Pupil[]) =>
+        list.sort((a, b) => {
           const aC = cameoSet.has(`${a.firstName} ${a.lastName}`) ? 0 : 1;
           const bC = cameoSet.has(`${b.firstName} ${b.lastName}`) ? 0 : 1;
           return aC - bC;
         });
-      }
-
-      // Create 2 random classes of ~28 pupils per subject per year (16 subject classes/year = 80 total)
-      // And ensure every pupil in the year is placed across classes by rotating offset
-      const setsPerSubject = 2;
-      for (let setNum = 1; setNum <= setsPerSubject; setNum++) {
-        const band = setNum === 1 ? "Y" : "X";
-        const code =
-          year === 9 && subj.code === "Re" && setNum === 1
-            ? "9Y3/Re"
-            : year === 9 && subj.code === "Sc" && setNum === 1
-              ? "9Y/Sc1"
-              : `${year}${band}${setNum}/${subj.code}`;
-        const classId = `cls-${year}-${subj.code.toLowerCase()}-${setNum}`;
-        const startOffset = ((sIdx * 30 + (setNum - 1) * 120) % Math.max(1, shuffled.length - 28));
-        const slice =
-          year === 9 && subj.code === "Re" && setNum === 1
-            ? shuffled.slice(0, 26)
-            : shuffled.slice(startOffset, startOffset + 28);
-
-        const room = subj.rooms[(year + setNum) % subj.rooms.length]!;
-        const teacher =
-          code === "9Y3/Re" || code === "9Y/Sc1"
-            ? "Mr D Wilson"
-            : STAFF_NAMES[(year * 5 + sIdx * 2 + setNum) % STAFF_NAMES.length]!;
-
-        const cls: SchoolClass = {
-          id: classId,
-          code,
-          name: `${code} — Year ${year} ${subj.name}`,
-          subject: subj.name,
-          year,
-          teacher,
-          room,
-          isForm: false,
-          pupilIds: slice.map((p) => p.id),
-          rows: 5,
-          cols: 8,
-        };
-        classes.push(cls);
-        for (const p of slice) {
-          p.classIds.push(classId);
-        }
-      }
+      prioritizeCameos(sharedC);
     }
 
-    // Guarantee every single pupil has at least 2 random subject classes
-    const yearSubjectClasses = classes.filter((c) => !c.isForm && c.year === year);
-    for (const p of yearPupils) {
-      while (p.classIds.length < 3) {
-        const targetCls = pick(yearSubjectClasses);
-        if (!targetCls.pupilIds.includes(p.id)) {
-          targetCls.pupilIds.push(p.id);
-          p.classIds.push(targetCls.id);
+    const sharedCohorts: Record<BandLetter, Record<SetNumber, Pupil[]>> = {
+      C: {
+        1: sharedC.slice(0, 40),
+        2: sharedC.slice(40, 80),
+        3: sharedC.slice(80, 120),
+      },
+      H: {
+        1: sharedH.slice(0, 40),
+        2: sharedH.slice(40, 80),
+        3: sharedH.slice(80, 120),
+      },
+    };
+
+    for (let sIdx = 0; sIdx < SUBJECT_DEFS.length; sIdx++) {
+      const subj = SUBJECT_DEFS[sIdx]!;
+      const subjectName = isGcse ? subj.gcseName : subj.ks3Name;
+
+      // Shared-set subjects reuse the exact same C1/C2/C3/H1/H2/H3 groups
+      const cohorts: Record<BandLetter, Record<SetNumber, Pupil[]>> = subj.sharedSetGroup
+        ? sharedCohorts
+        : (() => {
+            const cPool = shuffleInPlace([...bandCPupils], rand);
+            const hPool = shuffleInPlace([...bandHPupils], rand);
+            return {
+              C: {
+                1: cPool.slice(0, 40),
+                2: cPool.slice(40, 80),
+                3: cPool.slice(80, 120),
+              },
+              H: {
+                1: hPool.slice(0, 40),
+                2: hPool.slice(40, 80),
+                3: hPool.slice(80, 120),
+              },
+            };
+          })();
+
+      for (const band of BANDS) {
+        const bandTier = isGcse ? (band === "C" ? "Higher" : "Foundation") : undefined;
+        for (const setNum of SET_NUMBERS) {
+          const cohort = cohorts[band][setNum];
+          const code = `${year}${band}${setNum}/${subj.code}`;
+          const classId = `cls-${year}-${subj.code.toLowerCase()}-${band.toLowerCase()}-${setNum}`;
+          const room = subj.rooms[(year + setNum + (band === "C" ? 0 : 1)) % subj.rooms.length]!;
+          const teacher =
+            code === "9C1/Re" || code === "9C1/Sc"
+              ? "Mr D Wilson"
+              : STAFF_NAMES[(year * 5 + sIdx * 2 + setNum + (band === "H" ? 3 : 0)) % STAFF_NAMES.length]!;
+
+          const tierSuffix = bandTier ? ` (${bandTier})` : "";
+          const cls: SchoolClass = {
+            id: classId,
+            code,
+            name: `${code} — Year ${year} ${subjectName}${tierSuffix}`,
+            subject: subjectName,
+            subjectCode: subj.code,
+            year,
+            teacher,
+            room,
+            isForm: false,
+            band,
+            setNumber: setNum,
+            isGcse,
+            ...(bandTier ? { bandTier } : {}),
+            ...(subj.sharedSetGroup ? { sharedSetGroup: subj.sharedSetGroup } : {}),
+            pupilIds: cohort.map((p) => p.id),
+            rows: 5,
+            cols: 8,
+          };
+          classes.push(cls);
+          for (const p of cohort) {
+            p.classIds.push(classId);
+          }
         }
       }
     }
@@ -311,10 +462,9 @@ export function generateSchoolData(): GeneratedSchool {
   const negTypes = DEFAULT_BEHAVIOUR_TYPES.filter((b) => b.polarity === "negative");
   const initialEvents: BehaviourEvent[] = [];
 
-  const featuredRe = classes.find((c) => c.code === "9Y3/Re")!;
+  const featuredRe = classes.find((c) => c.code === "9C1/Re") ?? classes.find((c) => !c.isForm)!;
   const featuredPupils = featuredRe.pupilIds.slice(0, 6);
 
-  // Seed top recent feed events mirroring video frame 21
   const recentSeeds = [
     { pupilId: featuredPupils[0]!, beh: posTypes[8]!, minsAgo: 4 },
     { pupilId: featuredPupils[0]!, beh: posTypes[1]!, minsAgo: 12 },
@@ -369,7 +519,7 @@ export function generateSchoolData(): GeneratedSchool {
   // 4. Generate initial pastoral notes
   const NOTE_TEMPLATES: Array<{ cat: PupilNote["category"]; text: string }> = [
     { cat: "Pastoral", text: "Checked in during morning registration — settled well after uniform reminder." },
-    { cat: "Parent Contact", text: "Called home to praise improved focus in Maths and English this week." },
+    { cat: "Parent Contact", text: "Called home to praise improved focus in Maths and Welsh this week." },
     { cat: "SEN", text: "Needs printed slide handouts and seating near the front left of the classroom." },
     { cat: "Pastoral", text: "Placed on Pastoral Stage 1 green monitoring card for two weeks." },
     { cat: "Safeguarding", text: "Pastoral check-in logged; student aware of drop-in support in Pastoral Hub." },
@@ -399,7 +549,6 @@ export function generateSchoolData(): GeneratedSchool {
   return { pupils, classes, initialEvents, initialNotes, monitoringPupilIds };
 }
 
-// Deterministic AI influence score between any two pupils (-1 = negative, 0 = neutral, +1 = positive)
 export function getPairInfluence(pupilAId: string, pupilBId: string): "positive" | "neutral" | "negative" {
   if (pupilAId === pupilBId) return "neutral";
   const [first, second] = pupilAId < pupilBId ? [pupilAId, pupilBId] : [pupilBId, pupilAId];
@@ -415,7 +564,6 @@ export function getPairInfluence(pupilAId: string, pupilBId: string): "positive"
   return "neutral";
 }
 
-// Build default seating plan grid (pairs of 2 desks with aisles + a few orange empty seats like video)
 export function buildDefaultSeatingGrid(cls: SchoolClass): DeskSlot[] {
   const totalSlots = cls.rows * cls.cols; // 5 x 8 = 40 slots
   const slots: DeskSlot[] = Array.from({ length: totalSlots }, () => ({ kind: "empty" }));
@@ -423,7 +571,6 @@ export function buildDefaultSeatingGrid(cls: SchoolClass): DeskSlot[] {
   for (let r = 0; r < cls.rows; r++) {
     for (let c = 0; c < cls.cols; c++) {
       const idx = r * cls.cols + c;
-      // Leave realistic empty orange desks near edges like frames 02, 17, 18
       if ((r === 0 && c === 6) || (r === 2 && c === 5)) {
         slots[idx] = { kind: "empty" };
         continue;
@@ -437,7 +584,6 @@ export function buildDefaultSeatingGrid(cls: SchoolClass): DeskSlot[] {
       }
     }
   }
-  // If any remaining pupils didn't fit due to reserved empty desks, fill empty slots
   for (let i = 0; i < slots.length && pIdx < cls.pupilIds.length; i++) {
     if (slots[i]?.kind === "empty") {
       slots[i] = { kind: "pupil", pupilId: cls.pupilIds[pIdx]! };
