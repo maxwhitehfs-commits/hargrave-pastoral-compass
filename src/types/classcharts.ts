@@ -18,6 +18,10 @@ export type SeatingPreference = "none" | "front" | "back";
 
 export type DataFieldKey = "fsm" | "sen" | "gifted" | "eal" | "targetLevel" | "notes";
 
+export type BandLetter = "C" | "H";
+export type SetNumber = 1 | 2 | 3;
+export type SharedSetGroupId = "hum_cs_mfl_welsh";
+
 export interface Pupil {
   id: string;
   firstName: string;
@@ -47,11 +51,17 @@ export interface SchoolClass {
   code: string;
   name: string;
   subject: string;
+  subjectCode?: string;
   year: YearGroup;
   teacher: string;
   room: string;
   isForm: boolean;
   house?: HouseName;
+  band?: BandLetter;
+  setNumber?: SetNumber;
+  bandTier?: "Higher" | "Foundation";
+  isGcse?: boolean;
+  sharedSetGroup?: SharedSetGroupId;
   pupilIds: string[];
   rows: number;
   cols: number;
