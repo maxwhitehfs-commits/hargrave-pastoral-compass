@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
@@ -9,6 +9,7 @@ import {
   ClipboardList,
   Link2,
   Search,
+  Star,
   Users,
   X,
 } from "lucide-react";
@@ -30,6 +31,8 @@ interface TimetableSlot {
   code: string;
   room: string;
 }
+
+const MY_CLASSES_STORAGE_KEY = "hargrave_my_class_ids";
 
 function SubjectBadge({ subject, isForm }: { subject: string; isForm: boolean }) {
   const s = subject.toLowerCase();
@@ -165,18 +168,33 @@ const WEEKDAYS = [
 ];
 
 export function ClassesHub() {
-  const [timetableSlots, setTimetableSlots] = useState<TimetableSlot[]>(() => {
+  const [timetableSlots, setTimetableSlots] = useState<TimetableSlot[]>(TIMETABLE_SLOTS);
+  const [pinnedClassIds, setPinnedClassIds] = useState<string[]>([]);
+  const [activeTab, setActiveTab] = useState<"mine" | "all">("mine");
+  const [editTimetableOpen, setEditTimetableOpen] = useState(false);
+
+  useEffect(() => {
     try {
-      const saved = localStorage.getItem("hargrave_timetable_slots");
-      if (saved) return JSON.parse(saved) as TimetableSlot[];
+      const savedSlots = localStorage.getItem("hargrave_timetable_slots");
+      if (savedSlots) {
+        const parsed = JSON.parse(savedSlots) as TimetableSlot[];
+        if (Array.isArray(parsed)) setTimetableSlots(parsed);
+      }
     } catch {
       // Ignore malformed saved timetable
     }
-    return TIMETABLE_SLOTS;
-  });
-  const [editTimetableOpen, setEditTimetableOpen] = useState(false);
+    try {
+      const savedPins = localStorage.getItem(MY_CLASSES_STORAGE_KEY);
+      if (savedPins) {
+        const parsed = JSON.parse(savedPins) as string[];
+        if (Array.isArray(parsed)) setPinnedClassIds(parsed);
+      }
+    } catch {
+      // Ignore malformed saved pins
+    }
+  }, []);
 
-  const { classes, pupils, pupilById, movePupilClass } = useClassCharts();
+  const { classes, pupils, pupilById, movePupilClass, staffName } = useClassCharts();
   const [search, setSearch] = useState("");
   const [yearFilter, setYearFilter] = useState("all");
   const [kindFilter, setKindFilter] = useState("all");
@@ -192,6 +210,51 @@ export function ClassesHub() {
   const [editingClass, setEditingClass] = useState<SchoolClass | null>(null);
   const [moveSearch, setMoveSearch] = useState("");
   const [targetByPupil, setTargetByPupil] = useState<Record<string, string>>({});
+
+  const pinnedSet = useMemo(() => new Set(pinnedClassIds), [pinnedClassIds]);
+
+  const timetableCodeSet = useMemo(() => {
+    return new Set(
+      timetableSlots
+        .map((s) => s.code.trim().toLowerCase())
+        .filter(Boolean),
+    );
+  }, [timetableSlots]);
+
+  const myClassIds = useMemo(() => {
+    const ids = new Set<string>(pinnedClassIds);
+    const normalizedStaff = staffName.trim().toLowerCase();
+    for (const cls of classes) {
+      const code = cls.code.trim().toLowerCase();
+      const name = cls.name.trim().toLowerCase();
+      if (timetableCodeSet.has(code) || timetableCodeSet.has(name)) {
+        ids.add(cls.id);
+      } else if (
+        normalizedStaff &&
+        normalizedStaff !== "staff member" &&
+        cls.teacher.trim().toLowerCase() === normalizedStaff
+      ) {
+        ids.add(cls.id);
+      }
+    }
+    return ids;
+  }, [classes, pinnedClassIds, staffName, timetableCodeSet]);
+
+  const togglePinnedClass = (cls: SchoolClass) => {
+    setPinnedClassIds((prev) => {
+      const exists = prev.includes(cls.id);
+      const next = exists ? prev.filter((id) => id !== cls.id) : [...prev, cls.id];
+      try {
+        localStorage.setItem(MY_CLASSES_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      toast.success(
+        exists ? `Removed ${cls.code} from Your Classes` : `Added ${cls.code} to Your Classes`,
+      );
+      return next;
+    });
+  };
 
   const activeEditingClass = editingClass
     ? classes.find((c) => c.id === editingClass.id) ?? editingClass
@@ -209,10 +272,8 @@ export function ClassesHub() {
           c.subjectCode === activeEditingClass.subjectCode,
       )
       .sort((a, b) => {
-        const bandOrder = (b === "C" ? 0 : 1);
         const aBand = a.band ? (a.band === "C" ? 0 : 1) : 2;
         const bBand = b.band ? (b.band === "C" ? 0 : 1) : 2;
-        void bandOrder;
         if (aBand !== bBand) return aBand - bBand;
         return (a.setNumber ?? 9) - (b.setNumber ?? 9);
       });
@@ -235,6 +296,7 @@ export function ClassesHub() {
   const filtered = useMemo(() => {
     return classes
       .filter((c) => {
+        if (activeTab === "mine" && !myClassIds.has(c.id)) return false;
         if (search.trim()) {
           const q = search.toLowerCase();
           if (
@@ -265,7 +327,7 @@ export function ClassesHub() {
         if (aBand !== bBand) return aBand - bBand;
         return (a.setNumber ?? 9) - (b.setNumber ?? 9);
       });
-  }, [classes, search, yearFilter, kindFilter, bandFilter, setFilter, subjectFilter]);
+  }, [activeTab, bandFilter, classes, kindFilter, myClassIds, search, setFilter, subjectFilter, yearFilter]);
 
   const openEditClass = (cls: SchoolClass) => {
     setEditingClass(cls);
@@ -341,6 +403,65 @@ export function ClassesHub() {
             </Button>
           </div>
         </div>
+      </div>
+
+      {/* YOUR CLASSES / ALL CLASSES TABS */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border">
+        <div className="flex items-center gap-1" role="tablist" aria-label="Class views">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "mine"}
+            onClick={() => setActiveTab("mine")}
+            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-bold transition-colors ${
+              activeTab === "mine"
+                ? "border-[#1e88e5] text-[#1e88e5]"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Star className={`h-4 w-4 ${activeTab === "mine" ? "fill-[#1e88e5]" : ""}`} />
+            <span>Your Classes</span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                activeTab === "mine"
+                  ? "bg-[#1e88e5]/10 text-[#1e88e5]"
+                  : "bg-muted text-muted-foreground"
+              }`}
+            >
+              {myClassIds.size}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "all"}
+            onClick={() => setActiveTab("all")}
+            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-bold transition-colors ${
+              activeTab === "all"
+                ? "border-[#1e88e5] text-[#1e88e5]"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Users className="h-4 w-4" />
+            <span>All Classes</span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                activeTab === "all"
+                  ? "bg-[#1e88e5]/10 text-[#1e88e5]"
+                  : "bg-muted text-muted-foreground"
+              }`}
+            >
+              {classes.length}
+            </span>
+          </button>
+        </div>
+
+        <p className="pb-2 text-xs text-muted-foreground">
+          {activeTab === "mine"
+            ? "Includes your timetable, classes assigned to you, and starred classes."
+            : "Click the star on any class card to add it to Your Classes."}
+        </p>
       </div>
 
       {/* BAND / SHARED-SET INFO STRIP */}
@@ -473,7 +594,9 @@ export function ClassesHub() {
                 Pupils: {pupils.length}
               </p>
               <p className="text-xs text-muted-foreground">
-                Showing {filtered.length} of {classes.length} classes
+                Showing {filtered.length} of{" "}
+                {activeTab === "mine" ? myClassIds.size : classes.length}{" "}
+                {activeTab === "mine" ? "your classes" : "classes"}
               </p>
             </div>
           </div>
@@ -495,24 +618,67 @@ export function ClassesHub() {
           </div>
         </div>
 
+        {/* EMPTY STATE FOR YOUR CLASSES */}
+        {activeTab === "mine" && filtered.length === 0 && (
+          <div className="md:col-span-2 lg:col-span-2 flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-muted/20 p-8 text-center">
+            <Star className="h-8 w-8 text-muted-foreground mb-2" />
+            <h3 className="text-sm font-bold text-foreground">No classes in Your Classes yet</h3>
+            <p className="mt-1 max-w-md text-xs text-muted-foreground">
+              Browse All Classes and click the star on any class to pin it here, or add class codes to your timetable above.
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setActiveTab("all")}
+              className="mt-4 bg-[#1e88e5] hover:bg-[#1565c0] text-white text-xs font-bold"
+            >
+              Browse All Classes
+            </Button>
+          </div>
+        )}
+
         {/* REGULAR CLASS CARDS */}
-        {filtered.map((cls) => (
-          <div
-            key={cls.id}
-            className="flex flex-col justify-between rounded-lg border border-border bg-card p-4 shadow-xs hover:shadow-md transition-shadow"
-          >
-            <div className="flex items-start gap-4">
-              <SubjectBadge subject={cls.subject} isForm={cls.isForm} />
-              <div className="min-w-0 flex-1">
-                <h3 className="text-base font-bold text-foreground leading-tight line-clamp-2">
-                  {cls.name}
-                </h3>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Pupils: {cls.pupilIds.length} · Room: {cls.room}
-                </p>
-                {!cls.isForm && (
+        {filtered.map((cls) => {
+          const isPinned = pinnedSet.has(cls.id);
+          const inTimetable =
+            timetableCodeSet.has(cls.code.trim().toLowerCase()) ||
+            timetableCodeSet.has(cls.name.trim().toLowerCase());
+          return (
+            <div
+              key={cls.id}
+              className="flex flex-col justify-between rounded-lg border border-border bg-card p-4 shadow-xs hover:shadow-md transition-shadow"
+            >
+              <div className="flex items-start gap-4">
+                <SubjectBadge subject={cls.subject} isForm={cls.isForm} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="text-base font-bold text-foreground leading-tight line-clamp-2">
+                      {cls.name}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => togglePinnedClass(cls)}
+                      title={isPinned ? "Remove from Your Classes" : "Pin to Your Classes"}
+                      aria-label={isPinned ? `Remove ${cls.code} from Your Classes` : `Pin ${cls.code} to Your Classes`}
+                      className="shrink-0 rounded p-1 text-muted-foreground hover:bg-muted hover:text-amber-500 transition-colors"
+                    >
+                      <Star
+                        className={`h-4 w-4 ${
+                          isPinned ? "fill-amber-400 text-amber-500" : ""
+                        }`}
+                      />
+                    </button>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Pupils: {cls.pupilIds.length} · Room: {cls.room}
+                  </p>
                   <div className="mt-1.5 flex flex-wrap gap-1">
-                    {cls.band && cls.setNumber && (
+                    {inTimetable && (
+                      <span className="inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                        On timetable
+                      </span>
+                    )}
+                    {!cls.isForm && cls.band && cls.setNumber && (
                       <span
                         className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold ${
                           cls.bandTier === "Higher"
@@ -526,51 +692,51 @@ export function ClassesHub() {
                         {cls.bandTier ? ` (${cls.bandTier})` : ""}
                       </span>
                     )}
-                    {cls.isGcse && (
+                    {!cls.isForm && cls.isGcse && (
                       <span className="inline-flex items-center rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
                         GCSE
                       </span>
                     )}
-                    {cls.sharedSetGroup && (
+                    {!cls.isForm && cls.sharedSetGroup && (
                       <span className="inline-flex items-center gap-0.5 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-sky-800">
                         <Link2 className="h-2.5 w-2.5" />
                         Shared set
                       </span>
                     )}
                   </div>
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3">
+                <div className="flex items-center gap-2">
+                  <Link
+                    to="/classes/$classId"
+                    params={{ classId: cls.id }}
+                    className="inline-flex items-center rounded bg-[#28a745] hover:bg-[#218838] text-white px-4 py-1.5 text-xs font-bold shadow-2xs transition-colors"
+                  >
+                    Start
+                  </Link>
+                  <Link
+                    to="/analytics"
+                    className="inline-flex items-center rounded bg-[#007bff] hover:bg-[#0069d9] text-white px-3 py-1.5 text-xs font-bold shadow-2xs transition-colors"
+                  >
+                    Reports
+                  </Link>
+                </div>
+                {!cls.isForm && (
+                  <button
+                    type="button"
+                    onClick={() => openEditClass(cls)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700"
+                  >
+                    <ArrowRightLeft className="h-3 w-3" />
+                    Edit class
+                  </button>
                 )}
               </div>
             </div>
-
-            <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3">
-              <div className="flex items-center gap-2">
-                <Link
-                  to="/classes/$classId"
-                  params={{ classId: cls.id }}
-                  className="inline-flex items-center rounded bg-[#28a745] hover:bg-[#218838] text-white px-4 py-1.5 text-xs font-bold shadow-2xs transition-colors"
-                >
-                  Start
-                </Link>
-                <Link
-                  to="/analytics"
-                  className="inline-flex items-center rounded bg-[#007bff] hover:bg-[#0069d9] text-white px-3 py-1.5 text-xs font-bold shadow-2xs transition-colors"
-                >
-                  Reports
-                </Link>
-              </div>
-              {!cls.isForm && (
-                <button
-                  type="button"
-                  onClick={() => openEditClass(cls)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700"
-                >
-                  <ArrowRightLeft className="h-3 w-3" />
-                  Edit class
-                </button>
-              )}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* MOVE PUPILS BETWEEN CLASSES / SETS DIALOG */}
